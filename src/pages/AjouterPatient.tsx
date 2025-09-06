@@ -2,8 +2,21 @@ import { useState } from "react";
 import { Save, UserPlus } from "lucide-react";
 import Layout from '../components/Layout';
 
+interface PatientData {
+  nomPrenom: string;
+  sexe: string;
+  profession: string;
+  statutMarital: string;
+  consanguinite: string;
+  origine: string;
+  assuranceMaladie: string;
+  typeAssurance: string;
+  niveauSocioEconomique: string;
+  telephone: string;
+}
+
 export default function AjouterPatient() {
-  const [patientData, setPatientData] = useState({
+  const [patientData, setPatientData] = useState<PatientData>({
     nomPrenom: "",
     sexe: "",
     profession: "",
@@ -16,27 +29,13 @@ export default function AjouterPatient() {
     telephone: ""
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    // Logique pour enregistrer le patient
-    console.log("Patient enregistré:", patientData);
-    alert("Patient ajouté avec succès !");
-    // Réinitialiser le formulaire
-    setPatientData({
-      nomPrenom: "",
-      sexe: "",
-      profession: "",
-      statutMarital: "",
-      consanguinite: "",
-      origine: "",
-      assuranceMaladie: "",
-      typeAssurance: "",
-      niveauSocioEconomique: "",
-      telephone: ""
-    });
-  };
+  const [loading, setLoading] = useState<boolean>(false);
+  const [message, setMessage] = useState<string>("");
+  const [responseOk, setResponseOk] = useState<boolean>(false);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+  ) => {
     setPatientData({
       ...patientData,
       [e.target.name]: e.target.value
@@ -50,22 +49,88 @@ export default function AjouterPatient() {
     });
   };
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setMessage("");
+
+    const token = localStorage.getItem("token"); // récupération du token
+
+    try {
+      const response = await fetch("http://127.0.0.1:8000/api/patients", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify(patientData),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setResponseOk(true);
+        setMessage("Patient ajouté avec succès !");
+        // Reset form
+        setPatientData({
+          nomPrenom: "",
+          sexe: "",
+          profession: "",
+          statutMarital: "",
+          consanguinite: "",
+          origine: "",
+          assuranceMaladie: "",
+          typeAssurance: "",
+          niveauSocioEconomique: "",
+          telephone: ""
+        });
+      } else {
+        setResponseOk(false);
+        setMessage(data.message || "Une erreur est survenue lors de l'ajout du patient.");
+      }
+    } catch (error) {
+      console.error("Erreur réseau:", error);
+      setResponseOk(false);
+      setMessage("Impossible de se connecter au serveur.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <Layout>
       <div className="container mx-auto p-4 max-w-2xl">
         {/* En-tête */}
         <div className="text-center mb-8">
-          <div className="bg-[#b6d9de] w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+          <div className="bg-[#b6d9de] w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 shadow-md">
             <UserPlus className="text-[#1f3c40] w-8 h-8" />
           </div>
           <h1 className="text-3xl font-bold text-[#1f3c40] mb-2">AJOUTER UN PATIENT</h1>
           <p className="text-[#1f3c40]">Remplissez les informations du nouveau patient</p>
         </div>
 
+        {/* Message moderne */}
+        {message && (
+          <div
+            className={`flex items-center justify-between p-4 mb-4 text-sm rounded-lg shadow-md
+              ${responseOk ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}
+            role="alert"
+          >
+            <span>{message}</span>
+            <button
+              onClick={() => setMessage("")}
+              className="ml-4 text-lg font-bold hover:text-gray-600"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {/* Formulaire */}
-        <form onSubmit={handleSubmit} className="bg-white p-8 rounded-2xl shadow-sm border border-[#b6d9de]">
+        <form onSubmit={handleSubmit} className="bg-white p-8 rounded-2xl shadow-lg border border-[#b6d9de] space-y-6">
+          
           {/* Nom et prénom */}
-          <div className="mb-6">
+          <div>
             <label className="block text-sm font-medium text-[#1f3c40] mb-2">
               Nom et prénom du patient
             </label>
@@ -75,67 +140,52 @@ export default function AjouterPatient() {
               value={patientData.nomPrenom}
               onChange={handleChange}
               required
-              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40]"
+              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] transition duration-150"
               placeholder="Nom et Prénom"
             />
           </div>
 
           {/* Sexe */}
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-[#1f3c40] mb-2">
-              Sexe
-            </label>
+          <div>
+            <label className="block text-sm font-medium text-[#1f3c40] mb-2">Sexe</label>
             <div className="flex space-x-6">
-              <label className="flex items-center">
-                <input
-                  type="radio"
-                  name="sexe"
-                  value="homme"
-                  checked={patientData.sexe === "homme"}
-                  onChange={handleChange}
-                  className="h-4 w-4 text-[#1f3c40] focus:ring-[#1f3c40] border-gray-300"
-                />
-                <span className="ml-2 text-[#1f3c40]">Homme</span>
-              </label>
-              <label className="flex items-center">
-                <input
-                  type="radio"
-                  name="sexe"
-                  value="femme"
-                  checked={patientData.sexe === "femme"}
-                  onChange={handleChange}
-                  className="h-4 w-4 text-[#1f3c40] focus:ring-[#1f3c40] border-gray-300"
-                />
-                <span className="ml-2 text-[#1f3c40]">Femme</span>
-              </label>
+              {["homme", "femme"].map((s) => (
+                <label key={s} className="flex items-center">
+                  <input
+                    type="radio"
+                    name="sexe"
+                    value={s}
+                    checked={patientData.sexe === s}
+                    onChange={handleChange}
+                    className="h-4 w-4 text-[#1f3c40] focus:ring-[#1f3c40] border-gray-300"
+                  />
+                  <span className="ml-2 text-[#1f3c40]">{s.charAt(0).toUpperCase() + s.slice(1)}</span>
+                </label>
+              ))}
             </div>
           </div>
 
           {/* Profession */}
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-[#1f3c40] mb-2">
-              Profession
-            </label>
+          <div>
+            <label className="block text-sm font-medium text-[#1f3c40] mb-2">Profession</label>
             <input
               type="text"
               name="profession"
               value={patientData.profession}
               onChange={handleChange}
-              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40]"
+              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] transition duration-150"
               placeholder="Indiquer la profession"
             />
           </div>
 
           {/* Statut Marital */}
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-[#1f3c40] mb-2">
-              Statut Marital
-            </label>
+          <div>
+            <label className="block text-sm font-medium text-[#1f3c40] mb-2">Statut Marital</label>
             <select
               name="statutMarital"
               value={patientData.statutMarital}
               onChange={handleChange}
-              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] bg-white"
+              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] bg-white transition duration-150"
             >
               <option value="">Sélectionner le statut marital</option>
               <option value="célibataire">Célibataire</option>
@@ -146,15 +196,13 @@ export default function AjouterPatient() {
           </div>
 
           {/* Consanguinité */}
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-[#1f3c40] mb-2">
-              Consanguinité
-            </label>
+          <div>
+            <label className="block text-sm font-medium text-[#1f3c40] mb-2">Consanguinité</label>
             <select
               name="consanguinite"
               value={patientData.consanguinite}
               onChange={handleChange}
-              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] bg-white"
+              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] bg-white transition duration-150"
             >
               <option value="">Sélectionner</option>
               <option value="oui">Oui</option>
@@ -163,85 +211,55 @@ export default function AjouterPatient() {
             </select>
           </div>
 
-          {/* Origine et lieu d'habitation */}
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-[#1f3c40] mb-2">
-              Origine et lieu d'habitation
-            </label>
+          {/* Origine */}
+          <div>
+            <label className="block text-sm font-medium text-[#1f3c40] mb-2">Origine et lieu d'habitation</label>
             <input
               type="text"
               name="origine"
               value={patientData.origine}
               onChange={handleChange}
-              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40]"
+              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] transition duration-150"
               placeholder="Origine et Lieu"
             />
           </div>
 
-          {/* Type d'assurance maladie */}
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-[#1f3c40] mb-2">
-              Type d'assurance maladie
-            </label>
-            
+          {/* Type d'assurance */}
+          <div>
+            <label className="block text-sm font-medium text-[#1f3c40] mb-2">Type d'assurance maladie</label>
             <div className="space-y-2 mb-4">
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  name="typeAssurance"
-                  value="CNSS"
-                  checked={patientData.typeAssurance === "CNSS"}
-                  onChange={handleCheckboxChange}
-                  className="h-4 w-4 text-[#1f3c40] focus:ring-[#1f3c40] border-gray-300 rounded"
-                />
-                <span className="ml-2 text-[#1f3c40]">CNSS</span>
-              </label>
-              
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  name="typeAssurance"
-                  value="CNOPS"
-                  checked={patientData.typeAssurance === "CNOPS"}
-                  onChange={handleCheckboxChange}
-                  className="h-4 w-4 text-[#1f3c40] focus:ring-[#1f3c40] border-gray-300 rounded"
-                />
-                <span className="ml-2 text-[#1f3c40]">CNOPS</span>
-              </label>
-              
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  name="typeAssurance"
-                  value="autre"
-                  checked={patientData.typeAssurance === "autre"}
-                  onChange={handleCheckboxChange}
-                  className="h-4 w-4 text-[#1f3c40] focus:ring-[#1f3c40] border-gray-300 rounded"
-                />
-                <span className="ml-2 text-[#1f3c40]">Autre</span>
-              </label>
+              {["CNSS", "CNOPS", "autre"].map((type) => (
+                <label key={type} className="flex items-center">
+                  <input
+                    type="checkbox"
+                    name="typeAssurance"
+                    value={type}
+                    checked={patientData.typeAssurance === type}
+                    onChange={handleCheckboxChange}
+                    className="h-4 w-4 text-[#1f3c40] focus:ring-[#1f3c40] border-gray-300 rounded"
+                  />
+                  <span className="ml-2 text-[#1f3c40]">{type}</span>
+                </label>
+              ))}
             </div>
-
             <input
               type="text"
               name="assuranceMaladie"
               value={patientData.assuranceMaladie}
               onChange={handleChange}
-              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40]"
+              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] transition duration-150"
               placeholder="Indiquer l'assurance"
             />
           </div>
 
           {/* Niveau socio-économique */}
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-[#1f3c40] mb-2">
-              Niveau socio-économique
-            </label>
+          <div>
+            <label className="block text-sm font-medium text-[#1f3c40] mb-2">Niveau socio-économique</label>
             <select
               name="niveauSocioEconomique"
               value={patientData.niveauSocioEconomique}
               onChange={handleChange}
-              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] bg-white"
+              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] bg-white transition duration-150"
             >
               <option value="">Sélectionner le niveau</option>
               <option value="faible">Faible</option>
@@ -250,17 +268,15 @@ export default function AjouterPatient() {
             </select>
           </div>
 
-          {/* Numéro de téléphone */}
-          <div className="mb-8">
-            <label className="block text-sm font-medium text-[#1f3c40] mb-2">
-              Numéro de téléphone
-            </label>
+          {/* Téléphone */}
+          <div>
+            <label className="block text-sm font-medium text-[#1f3c40] mb-2">Numéro de téléphone</label>
             <input
               type="tel"
               name="telephone"
               value={patientData.telephone}
               onChange={handleChange}
-              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40]"
+              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] transition duration-150"
               placeholder="Num. Tél"
             />
           </div>
@@ -269,10 +285,11 @@ export default function AjouterPatient() {
           <div className="text-center">
             <button
               type="submit"
+              disabled={loading}
               className="bg-[#1f3c40] text-white px-8 py-3 rounded-lg hover:bg-[#2a5257] transition duration-150 ease-in-out shadow-md font-medium flex items-center justify-center mx-auto"
             >
               <Save className="w-5 h-5 mr-2" />
-              Enregistrer
+              {loading ? "Enregistrement..." : "Enregistrer"}
             </button>
           </div>
         </form>
