@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Save, UserPlus } from "lucide-react";
-import Layout from '../components/Layout';
+import Layout from '../../components/Layout';
 
 interface PatientData {
   nomPrenom: string;

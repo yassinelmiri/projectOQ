@@ -1,44 +1,65 @@
 // src/App.tsx
-import { BrowserRouter as Router, Routes, Route, Link } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import Home from "./pages/Home";
-import Login from "./pages/Login";
-import Register from "./pages/Register";
-import ResetPassword from "./pages/ResetPassword";
-import Profile from "./pages/Profile";
-import ForgotPassword from "./pages/ForgotPassword";
+import Login from "./pages/Auth/Login";
+import Register from "./pages/Auth/Register";
+import ResetPassword from "./pages/Auth/ResetPassword";
+import Profile from "./pages/User/Profile";
+import ForgotPassword from "./pages/Auth/ForgotPassword";
 import ApresSemio from "./pages/Après_Sémio";
 import SemiologieDiplopie from "./pages/Sémiologie_Diplopie";
 import About from "./pages/About";
-
 import Contact from "./pages/Contact";
 import MentionsLegales from "./pages/MentionsLegales";
-import AjouterPatient from "./pages/AjouterPatient";
+import AjouterPatient from "./pages/User/AjouterPatient";
 import Symptoms from "./pages/Symptoms";
+
+// Pages d'administration
+import AdminDashboard from "./pages/Admin/Dashboard";
+import AdminUsers from "./pages/Admin/user";
+import AdminAssuranceMaladie from "./pages/Admin/assurence_maladie";
+import AdminSymptomes from "./pages/Admin/symptomes";
+import AdminPatients from "./pages/Admin/patient";
+import AdminStatistiques from "./pages/Admin/statistique";
+import AdminBibliotheque from "./pages/Admin/bibliotheque";
+import AdminSemiologie from "./pages/Admin/Semiologie";
+import AdminExamenClinique from "./pages/Admin/ExamenClinique";
+import AdminObservation from "./pages/Admin/Observation";
+import AdminReferencesAbreviations from "./pages/Admin/references_Abreviations";
 
 function App() {
   return (
     <Router>
-      {/* Routes */}
-      <div>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/reset-password" element={<ResetPassword />} />
-          <Route path="/Forgot-password" element={<ForgotPassword />} />
-          <Route path="/apres-semio" element={<ApresSemio />} />
-          <Route path="/semiologie-diplopie" element={<SemiologieDiplopie />} />
-          <Route path="/contact" element={<Contact />} />
-          <Route path="/About" element={<About />} />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/Forgot-password" element={<ForgotPassword />} />
+        <Route path="/apres-semio" element={<ApresSemio />} />
+        <Route path="/semiologie-diplopie" element={<SemiologieDiplopie />} />
+        <Route path="/contact" element={<Contact />} />
+        <Route path="/About" element={<About />} />
+        <Route path="/symptoms" element={<Symptoms />} />
+        <Route path="/references" element={<About />} />
+        <Route path="/legal" element={<MentionsLegales />} />
+        <Route path="/AjouterPatient" element={<AjouterPatient />} />
+        <Route path="/profile" element={<Profile />} />
 
-          <Route path="/symptoms" element={<Symptoms />} />
-          <Route path="/references" element={<About />} />
-          <Route path="/legal" element={<MentionsLegales />} />
-          <Route path="/AjouterPatient" element={<AjouterPatient />} />
+        {/* Routes d'administration */}
+        <Route path="/admin" element={<AdminDashboard />} />
+        <Route path="/admin/users" element={<AdminUsers />} />
+        <Route path="/admin/assurance-maladie" element={<AdminAssuranceMaladie />} />
+        <Route path="/admin/symptomes" element={<AdminSymptomes />} />
+        <Route path="/admin/patients" element={<AdminPatients />} />
+        <Route path="/admin/statistiques" element={<AdminStatistiques />} />
+        <Route path="/admin/bibliotheque" element={<AdminBibliotheque />} />
 
-          <Route path="/profile" element={<Profile />} />
-        </Routes>
-      </div>
+        <Route path="/admin/semiologie" element={<AdminSemiologie />} />
+        <Route path="/admin/observation" element={<AdminObservation />} />
+        <Route path="/admin/examen-clinique" element={<AdminExamenClinique />} />
+         <Route path="/admin/references-abreviations" element={<AdminReferencesAbreviations/>} />
+      </Routes>
     </Router>
   );
 }

@@ -96,43 +96,39 @@ export default function Home() {
 
         <div className="border-t border-[#1f3c40] border-opacity-20 my-6"></div>
 
-        {/* Section Mes patients */}
-        <div>
-          <h3 className="text-lg font-semibold text-[#1f3c40] mb-6">👥 MES PATIENTS</h3>
+      {/* Section Mes patients */}
+<div>
+  <h3 className="text-lg font-semibold text-[#1f3c40] mb-6">👥 MES PATIENTS</h3>
 
-          {loading && <p className="text-[#1f3c40] mb-4">Chargement des patients...</p>}
-          {error && <p className="text-red-600 mb-4">{error}</p>}
+  {loading && <p className="text-[#1f3c40] mb-4">Chargement des patients...</p>}
+  {error && <p className="text-red-600 mb-4">{error}</p>}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {patients.length > 0 ? (
-              patients.map((p) => (
-                <div
-                  key={p.id}
-                  className="bg-white p-6 rounded-2xl shadow-sm border border-[#b6d9de] flex flex-col items-center text-center hover:shadow-md transition"
-                >
-                  <div className="w-20 h-20 rounded-full overflow-hidden mb-4">
-                    <img
-                      src={p.photo || "/img/PATIENTS/Abdellah.jpg"}
-                      alt={p.nomPrenom}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <h4 className="font-bold text-[#1f3c40]">{p.nomPrenom}</h4>
-                  {p.age && <span className="text-sm text-gray-600 mt-1">{p.age} ans</span>}
-                </div>
-              ))
-            ) : !loading ? (
-              <p className="text-[#1f3c40]">Aucun patient trouvé.</p>
-            ) : null}
+  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+    {patients.length > 0 ? (
+      patients.slice(0, 4).map((p) => (   // 👈 Limite à 4 patients
+        <div
+          key={p.id}
+          className="bg-white p-6 rounded-2xl shadow-sm border border-[#b6d9de] flex flex-col items-center text-center hover:shadow-md transition"
+        >
+          <div className="w-20 h-20 rounded-full overflow-hidden mb-4">
+            <img
+              src={p.photo || "/img/PATIENTS/Abdellah.jpg"}
+              alt={p.nomPrenom}
+              className="w-full h-full object-cover"
+            />
           </div>
+          <h4 className="font-bold text-[#1f3c40]">{p.nomPrenom}</h4>
+          {p.age && <span className="text-sm text-gray-600 mt-1">{p.age} ans</span>}
         </div>
+      ))
+    ) : !loading ? (
+      <p className="text-[#1f3c40]">Aucun patient trouvé.</p>
+    ) : null}
+  </div>
+</div>
 
-        {/* Navigation inférieure */}
-        <div className="w-full flex justify-around py-8 bg-[#AFD6DB] rounded-lg shadow-sm mt-8">
-          <NavButton icon={<Users className="w-6 h-6 mb-1" />} label="MES PATIENTS" />
-          <NavButton icon={<BookOpen className="w-6 h-6 mb-1" />} label="BIBLIOTHÈQUE" />
-          <NavButton icon={<ClipboardList className="w-6 h-6 mb-1" />} label="RECOMMANDATIONS" />
-        </div>
+
+       
       </div>
     </Layout>
   );
@@ -148,10 +144,4 @@ const Card = ({ icon, title }: { icon: React.ReactNode; title: string }) => (
   </div>
 );
 
-// Composant bouton de navigation
-const NavButton = ({ icon, label }: { icon: React.ReactNode; label: string }) => (
-  <button className="flex flex-col items-center text-[#1f3c40] font-semibold hover:text-white transition">
-    {icon}
-    <span className="text-sm">{label}</span>
-  </button>
-);
+

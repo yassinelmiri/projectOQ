@@ -1,0 +1,607 @@
+// src/pages/Admin/references_Abreviations.tsx
+import { useState, useEffect } from "react";
+import { 
+  Bookmark, 
+  Edit, 
+  Trash2, 
+  Plus, 
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  Filter,
+  Download,
+  Archive,
+  BookOpen,
+  List
+} from "lucide-react";
+import AdminLayout from "../../components/AdminLayout";
+
+interface Reference {
+  id: number;
+  type: "livre" | "article" | "recommandation";
+  title: string;
+  content: string;
+  status: "brouillon" | "publié" | "archivé";
+  category: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface Abbreviation {
+  id: number;
+  abbreviation: string;
+  definition: string;
+  status: "brouillon" | "publié" | "archivé";
+  createdAt: string;
+  updatedAt: string;
+}
+
+export default function AdminReferencesAbreviations() {
+  const [activeTab, setActiveTab] = useState<"references" | "abreviations">("references");
+  const [references, setReferences] = useState<Reference[]>([]);
+  const [abbreviations, setAbbreviations] = useState<Abbreviation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage] = useState(10);
+  const [showModal, setShowModal] = useState(false);
+  const [editingItem, setEditingItem] = useState<Reference | Abbreviation | null>(null);
+  const [formData, setFormData] = useState({
+    type: "livre" as "livre" | "article" | "recommandation",
+    title: "",
+    content: "",
+    abbreviation: "",
+    definition: "",
+    status: "brouillon" as "brouillon" | "publié" | "archivé",
+    category: ""
+  });
+
+  // Données simulées
+  useEffect(() => {
+    const mockReferences: Reference[] = [
+      { 
+        id: 1, 
+        type: "livre", 
+        title: "Ophtalmologie générale", 
+        content: "Ouvrage de référence complet sur l'ophtalmologie", 
+        status: "publié", 
+        category: "Généralités",
+        createdAt: "2023-10-15",
+        updatedAt: "2023-10-20"
+      },
+      { 
+        id: 2, 
+        type: "article", 
+        title: "Nouvelles approches du glaucome", 
+        content: "Étude récente sur les traitements innovants", 
+        status: "brouillon", 
+        category: "Glaucome",
+        createdAt: "2023-10-18",
+        updatedAt: "2023-10-22"
+      },
+    ];
+
+    const mockAbbreviations: Abbreviation[] = [
+      { 
+        id: 1, 
+        abbreviation: "BAV", 
+        definition: "Baisse d'Acuité Visuelle", 
+        status: "publié", 
+        createdAt: "2023-10-15",
+        updatedAt: "2023-10-20"
+      },
+      { 
+        id: 2, 
+        abbreviation: "LAF", 
+        definition: "Lampe À Fente", 
+        status: "publié", 
+        createdAt: "2023-10-18",
+        updatedAt: "2023-10-22"
+      },
+      { 
+        id: 3, 
+        abbreviation: "FO", 
+        definition: "Fond d'Œil", 
+        status: "publié", 
+        createdAt: "2023-10-10",
+        updatedAt: "2023-10-25"
+      },
+    ];
+
+    setReferences(mockReferences);
+    setAbbreviations(mockAbbreviations);
+    setLoading(false);
+  }, []);
+
+  const currentItems = activeTab === "references" ? references : abbreviations;
+  const filteredItems = currentItems.filter(item => {
+    const matchesSearch = 
+      ('title' in item && item.title.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      ('abbreviation' in item && item.abbreviation.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      ('content' in item && item.content.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      ('definition' in item && item.definition.toLowerCase().includes(searchTerm.toLowerCase()));
+    
+    const matchesStatus = statusFilter === "all" || item.status === statusFilter;
+    
+    return matchesSearch && matchesStatus;
+  });
+
+  const indexOfLastItem = currentPage * itemsPerPage;
+  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+  const currentPageItems = filteredItems.slice(indexOfFirstItem, indexOfLastItem);
+  const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
+
+  const handleEdit = (item: Reference | Abbreviation) => {
+    setEditingItem(item);
+    if ('title' in item) {
+      // C'est une référence
+      setFormData({
+        type: item.type,
+        title: item.title,
+        content: item.content,
+        abbreviation: "",
+        definition: "",
+        status: item.status,
+        category: item.category || ""
+      });
+    } else {
+      // C'est une abréviation
+      setFormData({
+        type: "livre",
+        title: "",
+        content: "",
+        abbreviation: item.abbreviation,
+        definition: item.definition,
+        status: item.status,
+        category: ""
+      });
+    }
+    setShowModal(true);
+  };
+
+  const handleDelete = (id: number) => {
+    if (window.confirm(`Êtes-vous sûr de vouloir supprimer cet ${activeTab === "references" ? "référence" : "abréviation"} ?`)) {
+      if (activeTab === "references") {
+        setReferences(references.filter(ref => ref.id !== id));
+      } else {
+        setAbbreviations(abbreviations.filter(abbr => abbr.id !== id));
+      }
+    }
+  };
+
+  const handleArchive = (id: number) => {
+    if (activeTab === "references") {
+      setReferences(references.map(ref => 
+        ref.id === id ? { ...ref, status: "archivé" } : ref
+      ));
+    } else {
+      setAbbreviations(abbreviations.map(abbr => 
+        abbr.id === id ? { ...abbr, status: "archivé" } : abbr
+      ));
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingItem) {
+      // Mise à jour de l'élément existant
+      if ('title' in editingItem) {
+        setReferences(references.map(ref => 
+          ref.id === editingItem.id ? { 
+            ...ref, 
+            type: formData.type,
+            title: formData.title,
+            content: formData.content,
+            status: formData.status,
+            category: formData.category,
+            updatedAt: new Date().toISOString().split('T')[0]
+          } : ref
+        ));
+      } else {
+        setAbbreviations(abbreviations.map(abbr => 
+          abbr.id === editingItem.id ? { 
+            ...abbr, 
+            abbreviation: formData.abbreviation,
+            definition: formData.definition,
+            status: formData.status,
+            updatedAt: new Date().toISOString().split('T')[0]
+          } : abbr
+        ));
+      }
+    } else {
+      // Ajout d'un nouvel élément
+      if (activeTab === "references") {
+        const newReference: Reference = {
+          id: Math.max(...references.map(r => r.id)) + 1,
+          type: formData.type,
+          title: formData.title,
+          content: formData.content,
+          status: formData.status,
+          category: formData.category,
+          createdAt: new Date().toISOString().split('T')[0],
+          updatedAt: new Date().toISOString().split('T')[0]
+        };
+        setReferences([...references, newReference]);
+      } else {
+        const newAbbreviation: Abbreviation = {
+          id: Math.max(...abbreviations.map(a => a.id)) + 1,
+          abbreviation: formData.abbreviation,
+          definition: formData.definition,
+          status: formData.status,
+          createdAt: new Date().toISOString().split('T')[0],
+          updatedAt: new Date().toISOString().split('T')[0]
+        };
+        setAbbreviations([...abbreviations, newAbbreviation]);
+      }
+    }
+    setShowModal(false);
+    setFormData({ 
+      type: "livre", 
+      title: "", 
+      content: "", 
+      abbreviation: "", 
+      definition: "", 
+      status: "brouillon", 
+      category: "" 
+    });
+    setEditingItem(null);
+  };
+
+  const getStatusColor = (status: string) => {
+    switch(status) {
+      case "publié": return "bg-green-100 text-green-800";
+      case "brouillon": return "bg-yellow-100 text-yellow-800";
+      case "archivé": return "bg-gray-100 text-gray-800";
+      default: return "bg-gray-100 text-gray-800";
+    }
+  };
+
+  const getTypeLabel = (type: string) => {
+    switch(type) {
+      case "livre": return "Livre";
+      case "article": return "Article";
+      case "recommandation": return "Recommandation";
+      default: return type;
+    }
+  };
+
+  return (
+    <AdminLayout>
+      <div className="p-6">
+        <div className="mb-6 flex justify-between items-center">
+          <h1 className="text-2xl font-bold text-gray-800 flex items-center">
+            <Bookmark className="mr-2" /> Références & Abréviations
+          </h1>
+          <button
+            onClick={() => setShowModal(true)}
+            className="bg-[#1f3c40] text-white px-4 py-2 rounded-lg flex items-center hover:bg-[#2a5257] transition-colors"
+          >
+            <Plus size={20} className="mr-2" /> 
+            {activeTab === "references" ? "Nouvelle Référence" : "Nouvelle Abréviation"}
+          </button>
+        </div>
+
+        {/* Navigation par onglets */}
+        <div className="bg-white rounded-lg shadow p-4 mb-6">
+          <div className="flex border-b border-gray-200">
+            <button
+              className={`py-2 px-4 font-medium flex items-center ${activeTab === "references" ? "text-[#1f3c40] border-b-2 border-[#1f3c40]" : "text-gray-500"}`}
+              onClick={() => setActiveTab("references")}
+            >
+              <BookOpen size={18} className="mr-2" />
+              Références
+            </button>
+            <button
+              className={`py-2 px-4 font-medium flex items-center ${activeTab === "abreviations" ? "text-[#1f3c40] border-b-2 border-[#1f3c40]" : "text-gray-500"}`}
+              onClick={() => setActiveTab("abreviations")}
+            >
+              <List size={18} className="mr-2" />
+              Abréviations
+            </button>
+          </div>
+        </div>
+
+        {/* Filtres et recherche */}
+        <div className="bg-white rounded-lg shadow p-6 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
+              <input
+                type="text"
+                placeholder={`Rechercher ${activeTab === "references" ? "une référence" : "une abréviation"}...`}
+                className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-[#1f3c40] focus:border-transparent"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+            <div className="flex items-center space-x-2">
+              <Filter size={20} className="text-gray-400" />
+              <select
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] focus:border-transparent"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="all">Tous les statuts</option>
+                <option value="brouillon">Brouillons</option>
+                <option value="publié">Publiés</option>
+                <option value="archivé">Archivés</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-lg shadow overflow-hidden">
+          {loading ? (
+            <div className="p-8 text-center">Chargement...</div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      {activeTab === "references" ? (
+                        <>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Titre</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contenu</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Catégorie</th>
+                        </>
+                      ) : (
+                        <>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Abréviation</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Définition</th>
+                        </>
+                      )}
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Statut</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dernière modification</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {currentPageItems.map((item) => (
+                      <tr key={item.id} className="hover:bg-gray-50">
+                        {activeTab === "references" && 'title' in item ? (
+                          <>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">
+                                {getTypeLabel(item.type)}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <div className="text-sm font-medium text-gray-900">{item.title}</div>
+                            </td>
+                            <td className="px-6 py-4">
+                              <div className="text-sm text-gray-900 line-clamp-2">{item.content}</div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <div className="text-sm text-gray-900">{item.category}</div>
+                            </td>
+                          </>
+                        ) : activeTab === "abreviations" && 'abbreviation' in item ? (
+                          <>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <div className="text-sm font-medium text-gray-900">{item.abbreviation}</div>
+                            </td>
+                            <td className="px-6 py-4">
+                              <div className="text-sm text-gray-900">{item.definition}</div>
+                            </td>
+                          </>
+                        ) : null}
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(item.status)}`}>
+                            {item.status}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          {new Date(item.updatedAt).toLocaleDateString()}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                          <div className="flex space-x-2">
+                            <button
+                              onClick={() => handleEdit(item)}
+                              className="text-blue-600 hover:text-blue-900"
+                              title="Modifier"
+                            >
+                              <Edit size={16} />
+                            </button>
+                            <button
+                              onClick={() => handleArchive(item.id)}
+                              className="text-gray-600 hover:text-gray-900"
+                              title="Archiver"
+                            >
+                              <Archive size={16} />
+                            </button>
+                            <button
+                              onClick={() => handleDelete(item.id)}
+                              className="text-red-600 hover:text-red-900"
+                              title="Supprimer"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                            <button 
+                              className="text-purple-600 hover:text-purple-900"
+                              title="Exporter"
+                            >
+                              <Download size={16} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Pagination */}
+              <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
+                <div className="text-sm text-gray-700">
+                  Affichage de <span className="font-medium">{indexOfFirstItem + 1}</span> à <span className="font-medium">
+                    {Math.min(indexOfLastItem, filteredItems.length)}
+                  </span> sur <span className="font-medium">{filteredItems.length}</span> résultats
+                </div>
+                <div className="flex space-x-2">
+                  <button
+                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                    disabled={currentPage === 1}
+                    className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                    <button
+                      key={page}
+                      onClick={() => setCurrentPage(page)}
+                      className={`px-3 py-1 rounded-md text-sm ${
+                        currentPage === page
+                          ? 'bg-[#1f3c40] text-white'
+                          : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                      }`}
+                    >
+                      {page}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                    disabled={currentPage === totalPages}
+                    className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Modal pour ajouter/modifier */}
+        {showModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+            <div className="bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+              <div className="p-6 border-b border-gray-200">
+                <h2 className="text-xl font-semibold text-gray-800">
+                  {editingItem 
+                    ? `Modifier ${activeTab === "references" ? "la référence" : "l'abréviation"}` 
+                    : activeTab === "references" ? "Nouvelle référence" : "Nouvelle abréviation"}
+                </h2>
+              </div>
+              <form onSubmit={handleSubmit} className="p-6">
+                {activeTab === "references" ? (
+                  <>
+                    <div className="mb-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Type *</label>
+                      <select
+                        required
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] focus:border-transparent"
+                        value={formData.type}
+                        onChange={(e) => setFormData({...formData, type: e.target.value as "livre" | "article" | "recommandation"})}
+                      >
+                        <option value="livre">Livre</option>
+                        <option value="article">Article</option>
+                        <option value="recommandation">Recommandation</option>
+                      </select>
+                    </div>
+                    <div className="mb-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Titre *</label>
+                      <input
+                        type="text"
+                        required
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] focus:border-transparent"
+                        value={formData.title}
+                        onChange={(e) => setFormData({...formData, title: e.target.value})}
+                      />
+                    </div>
+                    <div className="mb-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Contenu *</label>
+                      <textarea
+                        rows={4}
+                        required
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] focus:border-transparent"
+                        value={formData.content}
+                        onChange={(e) => setFormData({...formData, content: e.target.value})}
+                      />
+                    </div>
+                    <div className="mb-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Catégorie</label>
+                      <input
+                        type="text"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] focus:border-transparent"
+                        value={formData.category}
+                        onChange={(e) => setFormData({...formData, category: e.target.value})}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="mb-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Abréviation *</label>
+                      <input
+                        type="text"
+                        required
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] focus:border-transparent"
+                        value={formData.abbreviation}
+                        onChange={(e) => setFormData({...formData, abbreviation: e.target.value})}
+                      />
+                    </div>
+                    <div className="mb-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Définition *</label>
+                      <textarea
+                        rows={3}
+                        required
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] focus:border-transparent"
+                        value={formData.definition}
+                        onChange={(e) => setFormData({...formData, definition: e.target.value})}
+                      />
+                    </div>
+                  </>
+                )}
+                
+                <div className="mb-6">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Statut *</label>
+                  <select
+                    required
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] focus:border-transparent"
+                    value={formData.status}
+                    onChange={(e) => setFormData({...formData, status: e.target.value as "brouillon" | "publié" | "archivé"})}
+                  >
+                    <option value="brouillon">Brouillon</option>
+                    <option value="publié">Publié</option>
+                    <option value="archivé">Archivé</option>
+                  </select>
+                </div>
+                
+                <div className="flex justify-end space-x-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowModal(false);
+                      setEditingItem(null);
+                      setFormData({ 
+                        type: "livre", 
+                        title: "", 
+                        content: "", 
+                        abbreviation: "", 
+                        definition: "", 
+                        status: "brouillon", 
+                        category: "" 
+                      });
+                    }}
+                    className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-[#1f3c40] text-white rounded-lg hover:bg-[#2a5257]"
+                  >
+                    {editingItem ? "Modifier" : "Créer"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+      </div>
+    </AdminLayout>
+  );
+}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { User, Mail, Phone, MapPin, Camera, Save, Edit3 } from "lucide-react";
-import Layout from '../components/Layout';
+import Layout from '../../components/Layout';
 
 export default function Profile() {
   const [isEditing, setIsEditing] = useState(false);

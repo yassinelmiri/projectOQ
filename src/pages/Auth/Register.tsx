@@ -116,6 +116,31 @@ export default function Register() {
         </form>
 
         {message && <p className="text-center text-red-600 mt-4">{message}</p>}
+        {/* Pied de page */}
+      </div>
+      <div className="border-t border-[#1f3c40] border-opacity-20 my-6"></div>
+
+      <div className="text-center">
+        <a
+          href="/login"
+          className="block mt-2 text-sm font-medium text-[#1f3c40] hover:text-[#2a5257] transition duration-150 ease-in-out"
+        >
+          Retour à la connexion
+        </a>
+      </div>
+      <div className="flex justify-center">
+        <img
+          src="/img/logo-oq.png"
+          alt="Logo OptiQuest"
+          className="h-20 w-auto mt-10"
+        />
+      </div>
+      <div className="text-center mt-8 pt-6 border-t border-[#1f3c40] border-opacity-20">
+        <p className="text-xs text-[#1f3c40] text-opacity-70">
+          © 2025 OptiQuest
+          <br />
+          Tous droits réservés
+        </p>
       </div>
     </div>
   );
