@@ -10,7 +10,6 @@ import {
   Filter,
   Download,
   Archive,
-  GripVertical,
   Eye
 } from "lucide-react";
 import AdminLayout from "../../components/AdminLayout";
@@ -21,10 +20,10 @@ interface Chapter {
   content: string;
   status: "brouillon" | "publié" | "archivé";
   order: number;
-  isVisible: boolean;
+  is_visible: boolean;
   tags: string[];
-  createdAt: string;
-  updatedAt: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export default function AdminObservation() {
@@ -34,69 +33,79 @@ export default function AdminObservation() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
   const [showModal, setShowModal] = useState(false);
   const [editingChapter, setEditingChapter] = useState<Chapter | null>(null);
   const [formData, setFormData] = useState({
     title: "",
     content: "",
     status: "brouillon" as "brouillon" | "publié" | "archivé",
-    isVisible: true,
+    is_visible: true,
     tags: [] as string[],
     newTag: ""
   });
 
-  // Données simulées
+  const API_BASE_URL = "http://localhost:8000";
+
+  // Récupérer les chapitres depuis l'API Laravel
   useEffect(() => {
-    const mockChapters: Chapter[] = [
-      { 
-        id: 1, 
-        title: "Motif de consultation", 
-        content: "Décrire le motif principal de consultation du patient", 
-        status: "publié", 
-        order: 1,
-        isVisible: true,
-        tags: ["interrogatoire", "motif"],
-        createdAt: "2023-10-15",
-        updatedAt: "2023-10-20"
-      },
-      { 
-        id: 2, 
-        title: "Antécédents", 
-        content: "Renseigner les antécédents médicaux, chirurgicaux et familiaux", 
-        status: "brouillon", 
-        order: 2,
-        isVisible: true,
-        tags: ["historique", "ATCD"],
-        createdAt: "2023-10-18",
-        updatedAt: "2023-10-22"
-      },
-      { 
-        id: 3, 
-        title: "Traitements en cours", 
-        content: "Liste des médicaments et traitements actuels", 
-        status: "publié", 
-        order: 3,
-        isVisible: true,
-        tags: ["médicaments", "traitement"],
-        createdAt: "2023-10-10",
-        updatedAt: "2023-10-25"
-      },
-    ];
-    setChapters(mockChapters);
-    setLoading(false);
-  }, []);
+    fetchChapters();
+  }, [currentPage, searchTerm, statusFilter]);
 
-  const filteredChapters = chapters.filter(chapter => 
-    (chapter.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-     chapter.content.toLowerCase().includes(searchTerm.toLowerCase()) ||
-     chapter.tags.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()))) &&
-    (statusFilter === "all" || chapter.status === statusFilter)
-  );
+  const fetchChapters = async () => {
+    setLoading(true);
+    try {
+      const queryParams = new URLSearchParams({
+        page: currentPage.toString(),
+        perPage: itemsPerPage.toString(),
+      });
 
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentItems = filteredChapters.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(filteredChapters.length / itemsPerPage);
+      // Ajouter le paramètre de recherche seulement si searchTerm n'est pas vide
+      if (searchTerm.trim() !== "") {
+        queryParams.append('search', searchTerm);
+      }
+
+      // Ne pas envoyer le paramètre status quand c'est "all"
+      if (statusFilter !== "all") {
+        queryParams.append('status', statusFilter);
+      }
+
+      console.log("Requête API:", `${API_BASE_URL}/api/chapters?${queryParams}`);
+      
+      const response = await fetch(`${API_BASE_URL}/api/chapters?${queryParams}`);
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      console.log("Réponse API:", data);
+      
+      if (data.success) {
+        setChapters(data.chapters);
+        setTotalPages(data.lastPage);
+        setTotalItems(data.total);
+      } else {
+        console.error("Erreur API:", data.message);
+      }
+    } catch (error) {
+      console.error("Erreur lors de la récupération des chapitres:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Fonction pour gérer le changement de recherche avec un délai
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setSearchTerm(value);
+  };
+
+  // Réinitialiser la page à 1 lors de la recherche ou du filtrage
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter]);
 
   const handleEdit = (chapter: Chapter) => {
     setEditingChapter(chapter);
@@ -104,29 +113,70 @@ export default function AdminObservation() {
       title: chapter.title,
       content: chapter.content,
       status: chapter.status,
-      isVisible: chapter.isVisible,
+      is_visible: chapter.is_visible,
       tags: [...chapter.tags],
       newTag: ""
     });
     setShowModal(true);
   };
 
-  const handleDelete = (id: number) => {
+  const handleDelete = async (id: number) => {
     if (window.confirm("Êtes-vous sûr de vouloir supprimer ce chapitre ?")) {
-      setChapters(chapters.filter(chapter => chapter.id !== id));
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/chapters/${id}`, {
+          method: 'DELETE'
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+          fetchChapters(); // Rafraîchir la liste
+        } else {
+          console.error("Erreur lors de la suppression:", data.message);
+          alert("Erreur lors de la suppression du chapitre");
+        }
+      } catch (error) {
+        console.error("Erreur lors de la suppression:", error);
+        alert("Erreur lors de la suppression du chapitre");
+      }
     }
   };
 
-  const handleArchive = (id: number) => {
-    setChapters(chapters.map(chapter => 
-      chapter.id === id ? { ...chapter, status: "archivé" } : chapter
-    ));
+  const handleArchive = async (id: number) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/chapters/${id}/archive`, {
+        method: 'PUT'
+      });
+      const data = await response.json();
+      
+      if (data.success) {
+        fetchChapters(); // Rafraîchir la liste
+      } else {
+        console.error("Erreur lors de l'archivage:", data.message);
+        alert("Erreur lors de l'archivage du chapitre");
+      }
+    } catch (error) {
+      console.error("Erreur lors de l'archivage:", error);
+      alert("Erreur lors de l'archivage du chapitre");
+    }
   };
 
-  const toggleVisibility = (id: number) => {
-    setChapters(chapters.map(chapter => 
-      chapter.id === id ? { ...chapter, isVisible: !chapter.isVisible } : chapter
-    ));
+  const toggleVisibility = async (id: number) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/chapters/${id}/toggle-visibility`, {
+        method: 'PUT'
+      });
+      const data = await response.json();
+      
+      if (data.success) {
+        fetchChapters(); // Rafraîchir la liste
+      } else {
+        console.error("Erreur lors du changement de visibilité:", data.message);
+        alert("Erreur lors du changement de visibilité");
+      }
+    } catch (error) {
+      console.error("Erreur lors du changement de visibilité:", error);
+      alert("Erreur lors du changement de visibilité");
+    }
   };
 
   const addTag = () => {
@@ -146,39 +196,53 @@ export default function AdminObservation() {
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingChapter) {
-      // Mise à jour du chapitre existant
-      setChapters(chapters.map(chapter => 
-        chapter.id === editingChapter.id ? { 
-          ...chapter, 
+    
+    try {
+      const url = editingChapter 
+        ? `${API_BASE_URL}/api/chapters/${editingChapter.id}`
+        : `${API_BASE_URL}/api/chapters`;
+      
+      const method = editingChapter ? 'PUT' : 'POST';
+      
+      const response = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({
           title: formData.title,
           content: formData.content,
           status: formData.status,
-          isVisible: formData.isVisible,
-          tags: formData.tags,
-          updatedAt: new Date().toISOString().split('T')[0]
-        } : chapter
-      ));
-    } else {
-      // Ajout d'un nouveau chapitre
-      const newChapter: Chapter = {
-        id: Math.max(...chapters.map(c => c.id)) + 1,
-        title: formData.title,
-        content: formData.content,
-        status: formData.status,
-        order: chapters.length + 1,
-        isVisible: formData.isVisible,
-        tags: formData.tags,
-        createdAt: new Date().toISOString().split('T')[0],
-        updatedAt: new Date().toISOString().split('T')[0]
-      };
-      setChapters([...chapters, newChapter]);
+          is_visible: formData.is_visible,
+          tags: formData.tags
+        })
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        setShowModal(false);
+        setFormData({ 
+          title: "", 
+          content: "", 
+          status: "brouillon", 
+          is_visible: true, 
+          tags: [], 
+          newTag: "" 
+        });
+        setEditingChapter(null);
+        fetchChapters(); // Rafraîchir la liste
+      } else {
+        console.error("Erreur lors de l'envoi des données:", data.message);
+        alert("Erreur lors de l'enregistrement: " + (data.message || "Veuillez vérifier les données"));
+      }
+    } catch (error) {
+      console.error("Erreur lors de l'envoi des données:", error);
+      alert("Erreur lors de l'enregistrement du chapitre");
     }
-    setShowModal(false);
-    setFormData({ title: "", content: "", status: "brouillon", isVisible: true, tags: [], newTag: "" });
-    setEditingChapter(null);
   };
 
   const getStatusColor = (status: string) => {
@@ -215,7 +279,7 @@ export default function AdminObservation() {
                 placeholder="Rechercher un chapitre..."
                 className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-[#1f3c40] focus:border-transparent"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={handleSearchChange}
               />
             </div>
             <div className="flex items-center space-x-2">
@@ -254,122 +318,134 @@ export default function AdminObservation() {
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {currentItems.map((chapter) => (
-                      <tr key={chapter.id} className="hover:bg-gray-50">
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          {chapter.order}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="text-sm font-medium text-gray-900">{chapter.title}</div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="text-sm text-gray-900 line-clamp-2">{chapter.content}</div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex flex-wrap gap-1">
-                            {chapter.tags.map((tag, index) => (
-                              <span key={index} className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(chapter.status)}`}>
-                            {chapter.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                            chapter.isVisible ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                          }`}>
-                            {chapter.isVisible ? "Oui" : "Non"}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          {new Date(chapter.updatedAt).toLocaleDateString()}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                          <div className="flex space-x-2">
-                            <button
-                              onClick={() => handleEdit(chapter)}
-                              className="text-blue-600 hover:text-blue-900"
-                              title="Modifier"
-                            >
-                              <Edit size={16} />
-                            </button>
-                            <button
-                              onClick={() => toggleVisibility(chapter.id)}
-                              className="text-gray-600 hover:text-gray-900"
-                              title={chapter.isVisible ? "Masquer" : "Afficher"}
-                            >
-                              <Eye size={16} />
-                            </button>
-                            <button
-                              onClick={() => handleArchive(chapter.id)}
-                              className="text-gray-600 hover:text-gray-900"
-                              title="Archiver"
-                            >
-                              <Archive size={16} />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(chapter.id)}
-                              className="text-red-600 hover:text-red-900"
-                              title="Supprimer"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                            <button 
-                              className="text-purple-600 hover:text-purple-900"
-                              title="Exporter"
-                            >
-                              <Download size={16} />
-                            </button>
-                          </div>
+                    {chapters.length > 0 ? (
+                      chapters.map((chapter) => (
+                        <tr key={chapter.id} className="hover:bg-gray-50">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {chapter.order}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm font-medium text-gray-900">{chapter.title}</div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="text-sm text-gray-900 line-clamp-2">{chapter.content}</div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex flex-wrap gap-1">
+                              {chapter.tags.map((tag, index) => (
+                                <span key={index} className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(chapter.status)}`}>
+                              {chapter.status}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                              chapter.is_visible ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                            }`}>
+                              {chapter.is_visible ? "Oui" : "Non"}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {new Date(chapter.updated_at).toLocaleDateString()}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                            <div className="flex space-x-2">
+                              <button
+                                onClick={() => handleEdit(chapter)}
+                                className="text-blue-600 hover:text-blue-900"
+                                title="Modifier"
+                              >
+                                <Edit size={16} />
+                              </button>
+                              <button
+                                onClick={() => toggleVisibility(chapter.id)}
+                                className="text-gray-600 hover:text-gray-900"
+                                title={chapter.is_visible ? "Masquer" : "Afficher"}
+                              >
+                                <Eye size={16} />
+                              </button>
+                              <button
+                                onClick={() => handleArchive(chapter.id)}
+                                className="text-gray-600 hover:text-gray-900"
+                                title="Archiver"
+                              >
+                                <Archive size={16} />
+                              </button>
+                              <button
+                                onClick={() => handleDelete(chapter.id)}
+                                className="text-red-600 hover:text-red-900"
+                                title="Supprimer"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                              <button 
+                                className="text-purple-600 hover:text-purple-900"
+                                title="Exporter"
+                              >
+                                <Download size={16} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={8} className="px-6 py-4 text-center text-sm text-gray-500">
+                          {searchTerm || statusFilter !== "all" 
+                            ? "Aucun chapitre ne correspond à vos critères de recherche" 
+                            : "Aucun chapitre n'a été créé pour le moment"}
                         </td>
                       </tr>
-                    ))}
+                    )}
                   </tbody>
                 </table>
               </div>
 
-              {/* Pagination */}
-              <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
-                <div className="text-sm text-gray-700">
-                  Affichage de <span className="font-medium">{indexOfFirstItem + 1}</span> à <span className="font-medium">
-                    {Math.min(indexOfLastItem, filteredChapters.length)}
-                  </span> sur <span className="font-medium">{filteredChapters.length}</span> résultats
-                </div>
-                <div className="flex space-x-2">
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                    disabled={currentPage === 1}
-                    className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                  >
-                    <ChevronLeft size={16} />
-                  </button>
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+              {/* Pagination - seulement s'il y a des résultats */}
+              {chapters.length > 0 && (
+                <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
+                  <div className="text-sm text-gray-700">
+                    Affichage de <span className="font-medium">{(currentPage - 1) * itemsPerPage + 1}</span> à <span className="font-medium">
+                      {Math.min(currentPage * itemsPerPage, totalItems)}
+                    </span> sur <span className="font-medium">{totalItems}</span> résultats
+                  </div>
+                  <div className="flex space-x-2">
                     <button
-                      key={page}
-                      onClick={() => setCurrentPage(page)}
-                      className={`px-3 py-1 rounded-md text-sm ${
-                        currentPage === page
-                          ? 'bg-[#1f3c40] text-white'
-                          : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-                      }`}
+                      onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                      disabled={currentPage === 1}
+                      className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                     >
-                      {page}
+                      <ChevronLeft size={16} />
                     </button>
-                  ))}
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                    disabled={currentPage === totalPages}
-                    className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                  >
-                    <ChevronRight size={16} />
-                  </button>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                      <button
+                        key={page}
+                        onClick={() => setCurrentPage(page)}
+                        className={`px-3 py-1 rounded-md text-sm ${
+                          currentPage === page
+                            ? 'bg-[#1f3c40] text-white'
+                            : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                      disabled={currentPage === totalPages}
+                      className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
             </>
           )}
         </div>
@@ -456,8 +532,8 @@ export default function AdminObservation() {
                     <label className="block text-sm font-medium text-gray-700 mb-1">Visibilité</label>
                     <select
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] focus:border-transparent"
-                      value={formData.isVisible ? "visible" : "hidden"}
-                      onChange={(e) => setFormData({...formData, isVisible: e.target.value === "visible"})}
+                      value={formData.is_visible ? "visible" : "hidden"}
+                      onChange={(e) => setFormData({...formData, is_visible: e.target.value === "visible"})}
                     >
                       <option value="visible">Visible</option>
                       <option value="hidden">Masqué</option>
@@ -470,7 +546,7 @@ export default function AdminObservation() {
                     onClick={() => {
                       setShowModal(false);
                       setEditingChapter(null);
-                      setFormData({ title: "", content: "", status: "brouillon", isVisible: true, tags: [], newTag: "" });
+                      setFormData({ title: "", content: "", status: "brouillon", is_visible: true, tags: [], newTag: "" });
                     }}
                     className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
                   >

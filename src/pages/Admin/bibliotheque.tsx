@@ -12,7 +12,9 @@ import {
   Link as LinkIcon,
   FileText,
   Video,
-  File
+  File,
+  Loader,
+  AlertCircle
 } from "lucide-react";
 import AdminLayout from "../../components/AdminLayout";
 
@@ -22,16 +24,28 @@ interface BibliothequeItem {
   description: string;
   lien: string;
   type: "video" | "document" | "lien";
-  createdAt: string;
+  created_at: string;
   category: string;
+}
+
+interface ApiResponse {
+  data: BibliothequeItem[];
+  current_page: number;
+  last_page: number;
+  total: number;
+  from: number;
+  to: number;
 }
 
 export default function AdminBibliotheque() {
   const [items, setItems] = useState<BibliothequeItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
   const [showModal, setShowModal] = useState(false);
   const [editingItem, setEditingItem] = useState<BibliothequeItem | null>(null);
   const [formData, setFormData] = useState({
@@ -41,70 +55,46 @@ export default function AdminBibliotheque() {
     type: "document" as "video" | "document" | "lien",
     category: "ophtalmologie"
   });
+  const [formLoading, setFormLoading] = useState(false);
+  
+  const API_URL = "http://localhost:8000/api/library";
 
-  // Données simulées
+  // Récupérer les données depuis l'API Laravel
+  const fetchResources = async (page: number = 1, search: string = "") => {
+    setLoading(true);
+    setError(null);
+    try {
+      let url = `${API_URL}?page=${page}&per_page=${itemsPerPage}`;
+      if (search) {
+        url += `&search=${encodeURIComponent(search)}`;
+      }
+      
+      const response = await fetch(url, {
+        headers: {
+          'Accept': 'application/json',
+        },
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Erreur HTTP: ${response.status}`);
+      }
+      
+      const data: ApiResponse = await response.json();
+      setItems(data.data);
+      setCurrentPage(data.current_page);
+      setTotalPages(data.last_page);
+      setTotalItems(data.total);
+    } catch (err) {
+      console.error("Erreur lors du chargement des ressources:", err);
+      setError("Impossible de charger les ressources. Veuillez réessayer.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const mockItems: BibliothequeItem[] = [
-      { 
-        id: 1, 
-        title: "Introduction à l'ophtalmologie", 
-        description: "Document complet sur les bases de l'ophtalmologie moderne", 
-        lien: "https://example.com/document1.pdf", 
-        type: "document", 
-        createdAt: "2023-01-15", 
-        category: "ophtalmologie" 
-      },
-      { 
-        id: 2, 
-        title: "Traitement de la diplopie", 
-        description: "Vidéo explicative sur les méthodes de traitement de la diplopie", 
-        lien: "https://youtube.com/watch?v=abc123", 
-        type: "video", 
-        createdAt: "2023-02-20", 
-        category: "diplopie" 
-      },
-      { 
-        id: 3, 
-        title: "Guide des maladies oculaires", 
-        description: "Lien vers le guide officiel des maladies oculaires", 
-        lien: "https://who.int/eye-diseases", 
-        type: "lien", 
-        createdAt: "2023-03-10", 
-        category: "reference" 
-      },
-      { 
-        id: 4, 
-        title: "Procédures chirurgicales", 
-        description: "Document détaillant les procédures chirurgicales courantes", 
-        lien: "https://example.com/surgery-guide.pdf", 
-        type: "document", 
-        createdAt: "2023-04-05", 
-        category: "chirurgie" 
-      },
-      { 
-        id: 5, 
-        title: "Webinaire sur le glaucome", 
-        description: "Enregistrement du webinaire sur les nouvelles approches du glaucome", 
-        lien: "https://youtube.com/watch?v=def456", 
-        type: "video", 
-        createdAt: "2023-05-12", 
-        category: "glaucome" 
-      },
-    ];
-    setItems(mockItems);
-    setLoading(false);
-  }, []);
-
-  const filteredItems = items.filter(item => 
-    item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    item.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    item.category.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentItems = filteredItems.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
+    fetchResources(1, searchTerm);
+  }, [searchTerm]);
 
   const handleEdit = (item: BibliothequeItem) => {
     setEditingItem(item);
@@ -118,32 +108,70 @@ export default function AdminBibliotheque() {
     setShowModal(true);
   };
 
-  const handleDelete = (id: number) => {
+  const handleDelete = async (id: number) => {
     if (window.confirm("Êtes-vous sûr de vouloir supprimer cet élément ?")) {
-      setItems(items.filter(item => item.id !== id));
+      try {
+        const response = await fetch(`${API_URL}/${id}`, {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error(`Erreur HTTP: ${response.status}`);
+        }
+
+        // Recharger les données après suppression
+        await fetchResources(currentPage, searchTerm);
+      } catch (err) {
+        console.error("Erreur lors de la suppression:", err);
+        setError("Impossible de supprimer la ressource. Veuillez réessayer.");
+      }
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingItem) {
-      // Mise à jour de l'élément existant
-      setItems(items.map(item => 
-        item.id === editingItem.id ? { ...item, ...formData } : item
-      ));
-    } else {
-      // Ajout d'un nouvel élément
-      const newItem: BibliothequeItem = {
-        id: Math.max(...items.map(i => i.id)) + 1,
-        ...formData,
-        createdAt: new Date().toISOString().split('T')[0]
-      };
-      setItems([...items, newItem]);
+    setFormLoading(true);
+    setError(null);
+
+    try {
+      const url = editingItem 
+        ? `${API_URL}/${editingItem.id}`
+        : API_URL;
+      
+      const method = editingItem ? 'PUT' : 'POST';
+      
+      const response = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || `Erreur HTTP: ${response.status}`);
+      }
+
+      setShowModal(false);
+      setFormData({ title: "", description: "", lien: "", type: "document", category: "ophtalmologie" });
+      setEditingItem(null);
+      
+      // Recharger les données après ajout/modification
+      await fetchResources(currentPage, searchTerm);
+    } catch (err) {
+      console.error("Erreur lors de la sauvegarde:", err);
+      //setError(err.message || "Une erreur s'est produite lors de la sauvegarde.");
+    } finally {
+      setFormLoading(false);
     }
-    setShowModal(false);
-    setFormData({ title: "", description: "", lien: "", type: "document", category: "ophtalmologie" });
-    setEditingItem(null);
   };
+
+  // Fonction pour récupérer le token CSRF (nécessaire pour Laravel)
+
 
   const getTypeIcon = (type: string) => {
     switch(type) {
@@ -178,6 +206,11 @@ export default function AdminBibliotheque() {
     window.open(url, '_blank');
   };
 
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    fetchResources(page, searchTerm);
+  };
+
   return (
     <AdminLayout>
       <div className="p-6">
@@ -192,6 +225,19 @@ export default function AdminBibliotheque() {
             <Plus size={20} className="mr-2" /> Nouvel élément
           </button>
         </div>
+
+        {error && (
+          <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-center">
+            <AlertCircle size={20} className="mr-2" />
+            {error}
+            <button 
+              onClick={() => setError(null)}
+              className="ml-auto text-red-800 hover:text-red-900"
+            >
+              ×
+            </button>
+          </div>
+        )}
 
         <div className="bg-white rounded-lg shadow overflow-hidden">
           <div className="p-4 border-b border-gray-200">
@@ -208,7 +254,14 @@ export default function AdminBibliotheque() {
           </div>
 
           {loading ? (
-            <div className="p-8 text-center">Chargement...</div>
+            <div className="p-8 text-center flex flex-col items-center justify-center">
+              <Loader className="animate-spin mb-2" size={24} />
+              <span>Chargement des ressources...</span>
+            </div>
+          ) : items.length === 0 ? (
+            <div className="p-8 text-center text-gray-500">
+              Aucune ressource trouvée. {searchTerm && "Essayez de modifier votre recherche."}
+            </div>
           ) : (
             <>
               <div className="overflow-x-auto">
@@ -225,7 +278,7 @@ export default function AdminBibliotheque() {
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {currentItems.map((item) => (
+                    {items.map((item) => (
                       <tr key={item.id} className="hover:bg-gray-50">
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm font-medium text-gray-900">{item.title}</div>
@@ -255,7 +308,7 @@ export default function AdminBibliotheque() {
                           </button>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          {new Date(item.createdAt).toLocaleDateString()}
+                          {new Date(item.created_at).toLocaleDateString('fr-FR')}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                           <div className="flex space-x-2">
@@ -291,13 +344,13 @@ export default function AdminBibliotheque() {
               {/* Pagination */}
               <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
                 <div className="text-sm text-gray-700">
-                  Affichage de <span className="font-medium">{indexOfFirstItem + 1}</span> à <span className="font-medium">
-                    {Math.min(indexOfLastItem, filteredItems.length)}
-                  </span> sur <span className="font-medium">{filteredItems.length}</span> résultats
+                  Affichage de <span className="font-medium">{(currentPage - 1) * itemsPerPage + 1}</span> à <span className="font-medium">
+                    {Math.min(currentPage * itemsPerPage, totalItems)}
+                  </span> sur <span className="font-medium">{totalItems}</span> résultats
                 </div>
                 <div className="flex space-x-2">
                   <button
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                    onClick={() => handlePageChange(currentPage - 1)}
                     disabled={currentPage === 1}
                     className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                   >
@@ -306,7 +359,7 @@ export default function AdminBibliotheque() {
                   {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
                     <button
                       key={page}
-                      onClick={() => setCurrentPage(page)}
+                      onClick={() => handlePageChange(page)}
                       className={`px-3 py-1 rounded-md text-sm ${
                         currentPage === page
                           ? 'bg-[#1f3c40] text-white'
@@ -317,7 +370,7 @@ export default function AdminBibliotheque() {
                     </button>
                   ))}
                   <button
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                    onClick={() => handlePageChange(currentPage + 1)}
                     disabled={currentPage === totalPages}
                     className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                   >
@@ -413,8 +466,10 @@ export default function AdminBibliotheque() {
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-[#1f3c40] text-white rounded-lg hover:bg-[#2a5257]"
+                    disabled={formLoading}
+                    className="px-4 py-2 bg-[#1f3c40] text-white rounded-lg hover:bg-[#2a5257] disabled:opacity-50 flex items-center"
                   >
+                    {formLoading && <Loader size={16} className="animate-spin mr-2" />}
                     {editingItem ? "Modifier" : "Créer"}
                   </button>
                 </div>

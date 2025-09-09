@@ -1,4 +1,3 @@
-// src/pages/Admin/ExamenClinique.tsx
 import { useState, useEffect } from "react";
 import { 
   Eye, 
@@ -11,53 +10,31 @@ import {
   Filter,
   Download,
   Archive,
-  GripVertical
 } from "lucide-react";
 import AdminLayout from "../../components/AdminLayout";
 
-interface Protocol {
+interface Examen {
   id: number;
   title: string;
   description: string;
   status: "brouillon" | "publié" | "archivé";
-  steps: ProtocolStep[];
+  steps_count: number;
   tags: string[];
-  createdAt: string;
-  updatedAt: string;
-}
-
-interface ProtocolStep {
-  id: number;
-  title: string;
-  order: number;
-  items: StepItem[];
-  introduction: string;
-}
-
-interface StepItem {
-  id: number;
-  text: string;
-  type: "checkbox" | "input";
-  explanation: {
-    interest: string;
-    technique: string;
-    normal: string;
-    pathological: string;
-    pitfalls: string;
-  };
-  hasNote: boolean;
-  isVisible: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
 export default function AdminExamenClinique() {
-  const [protocols, setProtocols] = useState<Protocol[]>([]);
+  const [examens, setExamens] = useState<Examen[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
   const [showModal, setShowModal] = useState(false);
-  const [editingProtocol, setEditingProtocol] = useState<Protocol | null>(null);
+  const [editingExamen, setEditingExamen] = useState<Examen | null>(null);
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -66,91 +43,108 @@ export default function AdminExamenClinique() {
     newTag: ""
   });
 
-  // Données simulées
+  const API_BASE_URL = "http://localhost:8000";
+
+  // Récupérer les examens depuis l'API Laravel
   useEffect(() => {
-    const mockProtocols: Protocol[] = [
-      { 
-        id: 1, 
-        title: "Examen de base", 
-        description: "Protocole d'examen ophtalmologique standard", 
-        status: "publié", 
-        tags: ["standard", "complet", "diagnostic"],
-        createdAt: "2023-10-15",
-        updatedAt: "2023-10-20",
-        steps: [
-          {
-            id: 1,
-            title: "Inspection",
-            order: 1,
-            introduction: "Examen visuel des structures oculaires externes",
-            items: [
-              {
-                id: 1,
-                text: "Symétrie des paupières",
-                type: "checkbox",
-                explanation: {
-                  interest: "Détecter les asymétries pathologiques",
-                  technique: "Observer de face avec un bon éclairage",
-                  normal: "Paupières symétriques",
-                  pathological: "Ptosis, rétraction palpébrale",
-                  pitfalls: "Ne pas confondre avec une simple asymétrie physiologique"
-                },
-                hasNote: true,
-                isVisible: true
-              }
-            ]
-          }
-        ]
-      },
-      { 
-        id: 2, 
-        title: "Examen d'urgence", 
-        description: "Protocole rapide pour situations urgentes", 
-        status: "brouillon", 
-        tags: ["urgence", "rapide", "traumatisme"],
-        createdAt: "2023-10-18",
-        updatedAt: "2023-10-22",
-        steps: []
-      },
-    ];
-    setProtocols(mockProtocols);
-    setLoading(false);
-  }, []);
+    fetchExamens();
+  }, [currentPage, searchTerm, statusFilter]);
 
-  const filteredProtocols = protocols.filter(protocol => 
-    (protocol.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-     protocol.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-     protocol.tags.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()))) &&
-    (statusFilter === "all" || protocol.status === statusFilter)
-  );
+  const fetchExamens = async () => {
+    setLoading(true);
+    try {
+      const queryParams = new URLSearchParams({
+        page: currentPage.toString(),
+        perPage: itemsPerPage.toString(),
+      });
 
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentItems = filteredProtocols.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(filteredProtocols.length / itemsPerPage);
+      // Ajouter le paramètre de recherche seulement si searchTerm n'est pas vide
+      if (searchTerm.trim() !== "") {
+        queryParams.append('search', searchTerm);
+      }
 
-  const handleEdit = (protocol: Protocol) => {
-    setEditingProtocol(protocol);
+      // Ne pas envoyer le paramètre status quand c'est "all"
+      if (statusFilter !== "all") {
+        queryParams.append('status', statusFilter);
+      }
+
+      const response = await fetch(`${API_BASE_URL}/api/examens?${queryParams}`);
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        setExamens(data.examens);
+        setTotalPages(data.lastPage);
+        setTotalItems(data.total);
+      } else {
+        console.error("Erreur API:", data.message);
+      }
+    } catch (error) {
+      console.error("Erreur lors de la récupération des examens:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Réinitialiser la page à 1 lors de la recherche ou du filtrage
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter]);
+
+  const handleEdit = (examen: Examen) => {
+    setEditingExamen(examen);
     setFormData({
-      title: protocol.title,
-      description: protocol.description,
-      status: protocol.status,
-      tags: [...protocol.tags],
+      title: examen.title,
+      description: examen.description || "",
+      status: examen.status,
+      tags: [...examen.tags],
       newTag: ""
     });
     setShowModal(true);
   };
 
-  const handleDelete = (id: number) => {
-    if (window.confirm("Êtes-vous sûr de vouloir supprimer ce protocole ?")) {
-      setProtocols(protocols.filter(protocol => protocol.id !== id));
+  const handleDelete = async (id: number) => {
+    if (window.confirm("Êtes-vous sûr de vouloir supprimer cet examen ?")) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/examens/${id}`, {
+          method: 'DELETE'
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+          fetchExamens(); // Rafraîchir la liste
+        } else {
+          console.error("Erreur lors de la suppression:", data.message);
+          alert("Erreur lors de la suppression de l'examen");
+        }
+      } catch (error) {
+        console.error("Erreur lors de la suppression:", error);
+        alert("Erreur lors de la suppression de l'examen");
+      }
     }
   };
 
-  const handleArchive = (id: number) => {
-    setProtocols(protocols.map(protocol => 
-      protocol.id === id ? { ...protocol, status: "archivé" } : protocol
-    ));
+  const handleArchive = async (id: number) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/examens/${id}/archive`, {
+        method: 'PUT'
+      });
+      const data = await response.json();
+      
+      if (data.success) {
+        fetchExamens(); // Rafraîchir la liste
+      } else {
+        console.error("Erreur lors de l'archivage:", data.message);
+        alert("Erreur lors de l'archivage de l'examen");
+      }
+    } catch (error) {
+      console.error("Erreur lors de l'archivage:", error);
+      alert("Erreur lors de l'archivage de l'examen");
+    }
   };
 
   const addTag = () => {
@@ -170,37 +164,51 @@ export default function AdminExamenClinique() {
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingProtocol) {
-      // Mise à jour du protocole existant
-      setProtocols(protocols.map(protocol => 
-        protocol.id === editingProtocol.id ? { 
-          ...protocol, 
+    
+    try {
+      const url = editingExamen 
+        ? `${API_BASE_URL}/api/examens/${editingExamen.id}`
+        : `${API_BASE_URL}/api/examens`;
+      
+      const method = editingExamen ? 'PUT' : 'POST';
+      
+      const response = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({
           title: formData.title,
           description: formData.description,
           status: formData.status,
-          tags: formData.tags,
-          updatedAt: new Date().toISOString().split('T')[0]
-        } : protocol
-      ));
-    } else {
-      // Ajout d'un nouveau protocole
-      const newProtocol: Protocol = {
-        id: Math.max(...protocols.map(p => p.id)) + 1,
-        title: formData.title,
-        description: formData.description,
-        status: formData.status,
-        tags: formData.tags,
-        createdAt: new Date().toISOString().split('T')[0],
-        updatedAt: new Date().toISOString().split('T')[0],
-        steps: []
-      };
-      setProtocols([...protocols, newProtocol]);
+          tags: formData.tags
+        })
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        setShowModal(false);
+        setFormData({ 
+          title: "", 
+          description: "", 
+          status: "brouillon", 
+          tags: [], 
+          newTag: "" 
+        });
+        setEditingExamen(null);
+        fetchExamens(); // Rafraîchir la liste
+      } else {
+        console.error("Erreur lors de l'envoi des données:", data.message);
+        alert("Erreur lors de l'enregistrement: " + (data.message || "Veuillez vérifier les données"));
+      }
+    } catch (error) {
+      console.error("Erreur lors de l'envoi des données:", error);
+      alert("Erreur lors de l'enregistrement de l'examen");
     }
-    setShowModal(false);
-    setFormData({ title: "", description: "", status: "brouillon", tags: [], newTag: "" });
-    setEditingProtocol(null);
   };
 
   const getStatusColor = (status: string) => {
@@ -275,125 +283,137 @@ export default function AdminExamenClinique() {
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {currentItems.map((protocol) => (
-                      <tr key={protocol.id} className="hover:bg-gray-50">
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="text-sm font-medium text-gray-900">{protocol.title}</div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="text-sm text-gray-900 line-clamp-2">{protocol.description}</div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex flex-wrap gap-1">
-                            {protocol.tags.map((tag, index) => (
-                              <span key={index} className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(protocol.status)}`}>
-                            {protocol.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          {protocol.steps.length} étape(s)
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          {new Date(protocol.updatedAt).toLocaleDateString()}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                          <div className="flex space-x-2">
-                            <button
-                              onClick={() => handleEdit(protocol)}
-                              className="text-blue-600 hover:text-blue-900"
-                              title="Modifier"
-                            >
-                              <Edit size={16} />
-                            </button>
-                            <button
-                              onClick={() => handleArchive(protocol.id)}
-                              className="text-gray-600 hover:text-gray-900"
-                              title="Archiver"
-                            >
-                              <Archive size={16} />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(protocol.id)}
-                              className="text-red-600 hover:text-red-900"
-                              title="Supprimer"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                            <button 
-                              className="text-green-600 hover:text-green-900"
-                              title="Voir"
-                            >
-                              <Eye size={16} />
-                            </button>
-                            <button 
-                              className="text-purple-600 hover:text-purple-900"
-                              title="Exporter"
-                            >
-                              <Download size={16} />
-                            </button>
-                          </div>
+                    {examens.length > 0 ? (
+                      examens.map((examen) => (
+                        <tr key={examen.id} className="hover:bg-gray-50">
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm font-medium text-gray-900">{examen.title}</div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="text-sm text-gray-900 line-clamp-2">{examen.description}</div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex flex-wrap gap-1">
+                              {examen.tags.map((tag, index) => (
+                                <span key={index} className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(examen.status)}`}>
+                              {examen.status}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {examen.steps_count} étape(s)
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {new Date(examen.updated_at).toLocaleDateString()}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                            <div className="flex space-x-2">
+                              <button
+                                onClick={() => handleEdit(examen)}
+                                className="text-blue-600 hover:text-blue-900"
+                                title="Modifier"
+                              >
+                                <Edit size={16} />
+                              </button>
+                              <button
+                                onClick={() => handleArchive(examen.id)}
+                                className="text-gray-600 hover:text-gray-900"
+                                title="Archiver"
+                              >
+                                <Archive size={16} />
+                              </button>
+                              <button
+                                onClick={() => handleDelete(examen.id)}
+                                className="text-red-600 hover:text-red-900"
+                                title="Supprimer"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                              <button 
+                                className="text-green-600 hover:text-green-900"
+                                title="Voir"
+                              >
+                                <Eye size={16} />
+                              </button>
+                              <button 
+                                className="text-purple-600 hover:text-purple-900"
+                                title="Exporter"
+                              >
+                                <Download size={16} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={7} className="px-6 py-4 text-center text-sm text-gray-500">
+                          {searchTerm || statusFilter !== "all" 
+                            ? "Aucun examen ne correspond à vos critères de recherche" 
+                            : "Aucun examen n'a été créé pour le moment"}
                         </td>
                       </tr>
-                    ))}
+                    )}
                   </tbody>
                 </table>
               </div>
 
-              {/* Pagination */}
-              <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
-                <div className="text-sm text-gray-700">
-                  Affichage de <span className="font-medium">{indexOfFirstItem + 1}</span> à <span className="font-medium">
-                    {Math.min(indexOfLastItem, filteredProtocols.length)}
-                  </span> sur <span className="font-medium">{filteredProtocols.length}</span> résultats
-                </div>
-                <div className="flex space-x-2">
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                    disabled={currentPage === 1}
-                    className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                  >
-                    <ChevronLeft size={16} />
-                  </button>
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+              {/* Pagination - seulement s'il y a des résultats */}
+              {examens.length > 0 && (
+                <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
+                  <div className="text-sm text-gray-700">
+                    Affichage de <span className="font-medium">{(currentPage - 1) * itemsPerPage + 1}</span> à <span className="font-medium">
+                      {Math.min(currentPage * itemsPerPage, totalItems)}
+                    </span> sur <span className="font-medium">{totalItems}</span> résultats
+                  </div>
+                  <div className="flex space-x-2">
                     <button
-                      key={page}
-                      onClick={() => setCurrentPage(page)}
-                      className={`px-3 py-1 rounded-md text-sm ${
-                        currentPage === page
-                          ? 'bg-[#1f3c40] text-white'
-                          : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-                      }`}
+                      onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                      disabled={currentPage === 1}
+                      className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                     >
-                      {page}
+                      <ChevronLeft size={16} />
                     </button>
-                  ))}
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                    disabled={currentPage === totalPages}
-                    className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                  >
-                    <ChevronRight size={16} />
-                  </button>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                      <button
+                        key={page}
+                        onClick={() => setCurrentPage(page)}
+                        className={`px-3 py-1 rounded-md text-sm ${
+                          currentPage === page
+                            ? 'bg-[#1f3c40] text-white'
+                            : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                      disabled={currentPage === totalPages}
+                      className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
             </>
           )}
         </div>
 
-        {/* Modal pour ajouter/modifier un protocole */}
+        {/* Modal pour ajouter/modifier un examen */}
         {showModal && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
             <div className="bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
               <div className="p-6 border-b border-gray-200">
                 <h2 className="text-xl font-semibold text-gray-800">
-                  {editingProtocol ? "Modifier le protocole" : "Nouveau protocole"}
+                  {editingExamen ? "Modifier l'examen" : "Nouvel examen"}
                 </h2>
               </div>
               <form onSubmit={handleSubmit} className="p-6">
@@ -467,7 +487,7 @@ export default function AdminExamenClinique() {
                     type="button"
                     onClick={() => {
                       setShowModal(false);
-                      setEditingProtocol(null);
+                      setEditingExamen(null);
                       setFormData({ title: "", description: "", status: "brouillon", tags: [], newTag: "" });
                     }}
                     className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
@@ -478,7 +498,7 @@ export default function AdminExamenClinique() {
                     type="submit"
                     className="px-4 py-2 bg-[#1f3c40] text-white rounded-lg hover:bg-[#2a5257]"
                   >
-                    {editingProtocol ? "Modifier" : "Créer"}
+                    {editingExamen ? "Modifier" : "Créer"}
                   </button>
                 </div>
               </form>

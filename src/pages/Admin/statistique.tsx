@@ -7,7 +7,6 @@ import {
   Activity,
   Shield,
   TrendingUp,
-  Calendar,
   Download
 } from "lucide-react";
 import Layout from "../../components/AdminLayout";
@@ -23,9 +22,43 @@ export default function AdminStatistiques() {
   const [patientStats, setPatientStats] = useState<StatData>({ labels: [], values: [] });
   const [symptomStats, setSymptomStats] = useState<StatData>({ labels: [], values: [] });
 
-  // Données simulées
+  const [totals, setTotals] = useState({
+    users: 0,
+    patients: 0,
+    symptoms: 0,
+    activeUsers: 0
+  });
+
+  // Fonction pour récupérer les totaux depuis l'API
+  const fetchTotals = async () => {
+    try {
+      const [usersRes, patientsRes, symptomsRes, activeRes] = await Promise.all([
+        fetch("http://127.0.0.1:8000/api/statistics/users"),
+        fetch("http://127.0.0.1:8000/api/statistics/patients"),
+        fetch("http://127.0.0.1:8000/api/statistics/symptoms"),
+        fetch("http://127.0.0.1:8000/api/statistics/users/active"),
+      ]);
+
+      const usersData = await usersRes.json();
+      const patientsData = await patientsRes.json();
+      const symptomsData = await symptomsRes.json();
+      const activeData = await activeRes.json();
+
+      setTotals({
+        users: usersData.success ? usersData.data.total : 0,
+        patients: patientsData.success ? patientsData.data.total : 0,
+        symptoms: symptomsData.success ? symptomsData.data.total : 0,
+        activeUsers: activeData.success ? activeData.data.activeUsers : 0
+      });
+    } catch (error) {
+      console.error("Erreur lors de la récupération des totaux :", error);
+    }
+  };
+
+  // Données simulées pour les graphiques
   useEffect(() => {
-    // Simuler le chargement des données
+    fetchTotals();
+
     setTimeout(() => {
       if (selectedPeriod === "month") {
         setUserStats({
@@ -60,28 +93,28 @@ export default function AdminStatistiques() {
   const stats = [
     {
       title: "Utilisateurs Totaux",
-      value: "1,234",
+      value: totals.users.toLocaleString(),
       icon: Users,
       color: "bg-blue-500",
       change: "+12%"
     },
     {
       title: "Patients Totaux",
-      value: "5,678",
+      value: totals.patients.toLocaleString(),
       icon: Stethoscope,
       color: "bg-green-500",
       change: "+8%"
     },
     {
       title: "Symptômes Enregistrés",
-      value: "12,345",
+      value: totals.symptoms.toLocaleString(),
       icon: Activity,
       color: "bg-orange-500",
       change: "+15%"
     },
     {
       title: "Consultations Mensuelles",
-      value: "1,234",
+      value: "1,234", // ← gardé statique
       icon: Shield,
       color: "bg-purple-500",
       change: "+5%"
@@ -185,14 +218,14 @@ export default function AdminStatistiques() {
           />
         </div>
 
-        {/* Activity Overview */}
+        {/* Aperçu des Activités */}
         <div className="bg-white rounded-lg shadow p-6">
           <h3 className="text-lg font-semibold text-gray-800 mb-4">Aperçu des Activités</h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="text-center p-4 bg-blue-50 rounded-lg">
               <Users className="mx-auto text-blue-600 mb-2" size={32} />
               <h4 className="font-semibold text-blue-800">Utilisateurs Actifs</h4>
-              <p className="text-2xl font-bold text-blue-600">892</p>
+              <p className="text-2xl font-bold text-blue-600">{totals.activeUsers.toLocaleString()}</p>
               <p className="text-sm text-blue-600">+12% ce mois</p>
             </div>
             <div className="text-center p-4 bg-green-50 rounded-lg">

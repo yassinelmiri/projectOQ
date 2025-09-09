@@ -12,41 +12,49 @@ export default function Register() {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-
+  
     if (motDePasse !== confirmationMotDePasse) {
       setMessage("Les mots de passe ne correspondent pas !");
       return;
     }
-
+  
     try {
       const response = await fetch("http://127.0.0.1:8000/api/register", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Accept: "application/json",
         },
         body: JSON.stringify({
           name: nomComplet,
           email: email,
           password: motDePasse,
           password_confirmation: confirmationMotDePasse,
+          status: "actif",
+          role:"doctor"
         }),
       });
-
-      const data: { message?: string } = await response.json();
-
+  
+      const data = await response.json();
+  
       if (response.ok) {
         setMessage("Compte créé avec succès !");
-        // Redirection vers la page login après succès
         navigate("/login");
       } else {
-        setMessage(data.message || "Une erreur est survenue.");
+        if (data.errors) {
+          // Affiche toutes les erreurs de validation
+          const erreurs = Object.values(data.errors).flat().join(" ");
+          setMessage(erreurs);
+        } else {
+          setMessage(data.message || "Une erreur est survenue.");
+        }
       }
     } catch (error) {
-      console.log(error);
+      console.error(error);
       setMessage("Erreur réseau : impossible de se connecter au serveur.");
     }
   };
-
+  
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-white py-12 px-4 sm:px-6 lg:px-8">
       <div className="flex justify-center">

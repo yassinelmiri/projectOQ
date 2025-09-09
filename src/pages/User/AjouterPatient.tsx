@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Save, UserPlus } from "lucide-react";
 import Layout from '../../components/Layout';
 
@@ -15,6 +15,13 @@ interface PatientData {
   telephone: string;
 }
 
+interface AssuranceMaladie {
+  id: number;
+  title: string;
+  description: string;
+  coverage: string;
+}
+
 export default function AjouterPatient() {
   const [patientData, setPatientData] = useState<PatientData>({
     nomPrenom: "",
@@ -29,9 +36,41 @@ export default function AjouterPatient() {
     telephone: ""
   });
 
+  const [assurances, setAssurances] = useState<AssuranceMaladie[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
+  const [loadingAssurances, setLoadingAssurances] = useState<boolean>(true);
   const [message, setMessage] = useState<string>("");
   const [responseOk, setResponseOk] = useState<boolean>(false);
+
+  // Charger les assurances depuis l'API
+  useEffect(() => {
+    const fetchAssurances = async () => {
+      try {
+        const token = localStorage.getItem("token");
+        const response = await fetch("http://127.0.0.1:8000/api/assurance-maladies", {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Authorization": `Bearer ${token}`
+          },
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          setAssurances(data.data || data); // S'adapte aux deux formats de réponse
+        } else {
+          console.error("Erreur lors du chargement des assurances");
+        }
+      } catch (error) {
+        console.error("Erreur réseau:", error);
+      } finally {
+        setLoadingAssurances(false);
+      }
+    };
+
+    fetchAssurances();
+  }, []);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
@@ -43,10 +82,19 @@ export default function AjouterPatient() {
   };
 
   const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setPatientData({
-      ...patientData,
-      typeAssurance: e.target.checked ? e.target.value : ""
-    });
+    const { value, checked } = e.target;
+    
+    if (checked) {
+      setPatientData({
+        ...patientData,
+        typeAssurance: value
+      });
+    } else {
+      setPatientData({
+        ...patientData,
+        typeAssurance: ""
+      });
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -54,7 +102,7 @@ export default function AjouterPatient() {
     setLoading(true);
     setMessage("");
 
-    const token = localStorage.getItem("token"); // récupération du token
+    const token = localStorage.getItem("token");
 
     try {
       const response = await fetch("http://127.0.0.1:8000/api/patients", {
@@ -224,32 +272,59 @@ export default function AjouterPatient() {
             />
           </div>
 
-          {/* Type d'assurance */}
+          {/* Type d'assurance maladie */}
           <div>
             <label className="block text-sm font-medium text-[#1f3c40] mb-2">Type d'assurance maladie</label>
-            <div className="space-y-2 mb-4">
-              {["CNSS", "CNOPS", "autre"].map((type) => (
-                <label key={type} className="flex items-center">
+            
+            {loadingAssurances ? (
+              <div className="p-3 border border-[#b6d9de] rounded-lg bg-gray-50 text-center">
+                <span className="text-[#1f3c40]">Chargement des assurances...</span>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-2 mb-4">
+                  {/* Checkboxes pour les assurances de l'API */}
+                  {assurances.map((assurance) => (
+                    <label key={assurance.id} className="flex items-center">
+                      <input
+                        type="checkbox"
+                        name="typeAssurance"
+                        value={assurance.title}
+                        checked={patientData.typeAssurance === assurance.title}
+                        onChange={handleCheckboxChange}
+                        className="h-4 w-4 text-[#1f3c40] focus:ring-[#1f3c40] border-gray-300 rounded"
+                      />
+                      <span className="ml-2 text-[#1f3c40]">{assurance.title}</span>
+                    </label>
+                  ))}
+                  
+                  {/* Checkbox "autre" */}
+                  <label className="flex items-center">
+                    <input
+                      type="checkbox"
+                      name="typeAssurance"
+                      value="autre"
+                      checked={patientData.typeAssurance === "autre"}
+                      onChange={handleCheckboxChange}
+                      className="h-4 w-4 text-[#1f3c40] focus:ring-[#1f3c40] border-gray-300 rounded"
+                    />
+                    <span className="ml-2 text-[#1f3c40]">Autre</span>
+                  </label>
+                </div>
+                
+                {/* Champ pour autres assurances non listées */}
+                {patientData.typeAssurance === "autre" && (
                   <input
-                    type="checkbox"
-                    name="typeAssurance"
-                    value={type}
-                    checked={patientData.typeAssurance === type}
-                    onChange={handleCheckboxChange}
-                    className="h-4 w-4 text-[#1f3c40] focus:ring-[#1f3c40] border-gray-300 rounded"
+                    type="text"
+                    name="assuranceMaladie"
+                    value={patientData.assuranceMaladie}
+                    onChange={handleChange}
+                    className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] transition duration-150"
+                    placeholder="Précisez le type d'assurance"
                   />
-                  <span className="ml-2 text-[#1f3c40]">{type}</span>
-                </label>
-              ))}
-            </div>
-            <input
-              type="text"
-              name="assuranceMaladie"
-              value={patientData.assuranceMaladie}
-              onChange={handleChange}
-              className="w-full p-3 border border-[#b6d9de] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] transition duration-150"
-              placeholder="Indiquer l'assurance"
-            />
+                )}
+              </>
+            )}
           </div>
 
           {/* Niveau socio-économique */}
@@ -285,8 +360,8 @@ export default function AjouterPatient() {
           <div className="text-center">
             <button
               type="submit"
-              disabled={loading}
-              className="bg-[#1f3c40] text-white px-8 py-3 rounded-lg hover:bg-[#2a5257] transition duration-150 ease-in-out shadow-md font-medium flex items-center justify-center mx-auto"
+              disabled={loading || loadingAssurances}
+              className="bg-[#1f3c40] text-white px-8 py-3 rounded-lg hover:bg-[#2a5257] transition duration-150 ease-in-out shadow-md font-medium flex items-center justify-center mx-auto disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Save className="w-5 h-5 mr-2" />
               {loading ? "Enregistrement..." : "Enregistrer"}

@@ -1,61 +1,113 @@
-import { useState } from "react";
-import { Search, Eye, AlertTriangle, Activity, Heart, Brain, BookOpen } from "lucide-react";
+import { useState, useEffect } from "react";
+import { 
+  Search, 
+  Eye, 
+  AlertTriangle, 
+  Activity, 
+  Heart, 
+  Brain, 
+  BookOpen, 
+  Loader,
+  ImageIcon // Icône de fallback
+} from "lucide-react";
 import Layout from '../components/Layout';
+
+interface Symptom {
+  id: number;
+  title: string;
+  description: string;
+  icon: string; // URL de l'icône
+  category: string;
+  created_at: string;
+}
+
+interface SymptomDetail {
+  name: string;
+  iconUrl: string;
+  description: string;
+  categories: string[];
+  causes?: string[];
+  exams?: string[];
+  urgency?: string;
+}
 
 export default function Symptoms() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedSymptom, setSelectedSymptom] = useState<string | null>(null);
+  const [selectedSymptom, setSelectedSymptom] = useState<SymptomDetail | null>(null);
+  const [symptoms, setSymptoms] = useState<Symptom[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [imageErrors, setImageErrors] = useState<Set<number>>(new Set());
 
-  const symptoms = [
-    {
-      id: 1,
-      name: "Diplopie",
-      icon: Eye,
-      description: "Vision double - perception de deux images d'un seul objet",
-      categories: ["Neurologique", "Oculaire", "Musculaire"]
-    },
-    {
-      id: 2,
-      name: "Douleur oculaire",
-      icon: AlertTriangle,
-      description: "Douleur localisée au niveau de l'œil ou de la région péri-oculaire",
-      categories: ["Inflammatoire", "Traumatique", "Infectieux"]
-    },
-    {
-      id: 3,
-      name: "Œil rouge",
-      icon: Heart,
-      description: "Rougeur anormale de la conjonctive ou de la sclère",
-      categories: ["Inflammatoire", "Infectieux", "Allergique"]
-    },
-    {
-      id: 4,
-      name: "Baisse d'acuité visuelle",
-      icon: Activity,
-      description: "Diminution de la capacité à percevoir les détails",
-      categories: ["Rétinien", "Cornéen", "Cristallin"]
-    },
-    {
-      id: 5,
-      name: "Photophobie",
-      icon: Eye,
-      description: "Sensibilité anormale à la lumière",
-      categories: ["Inflammatoire", "Neurologique", "Médicamenteux"]
-    },
-    {
-      id: 6,
-      name: "Céphalées",
-      icon: Brain,
-      description: "Douleurs localisées au niveau de la tête",
-      categories: ["Neurologique", "Vasculaire", "Tension"]
-    }
-  ];
+  const API_BASE_URL = "http://127.0.0.1:8000";
+
+  // Charger les symptômes depuis l'API
+  useEffect(() => {
+    const fetchSymptoms = async () => {
+      try {
+        setLoading(true);
+        const response = await fetch(`${API_BASE_URL}/api/symptomes`);
+        
+        if (!response.ok) {
+          throw new Error(`Erreur HTTP: ${response.status}`);
+        }
+
+        const data = await response.json();
+        setSymptoms(data.data || data); // S'adapte aux deux formats de réponse
+        setError(null);
+      } catch (error) {
+        console.error("Erreur lors du chargement des symptômes:", error);
+        setError("Impossible de charger les symptômes. Vérifiez la connexion au serveur.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchSymptoms();
+  }, []);
+
+  // Gestionnaire d'erreur pour les images
+  const handleImageError = (id: number) => {
+    setImageErrors(prev => new Set(prev).add(id));
+  };
+
+  // Réinitialiser les erreurs d'image quand les données changent
+  useEffect(() => {
+    setImageErrors(new Set());
+  }, [symptoms]);
+
+  // Transformer les données API en format d'affichage
+  const getSymptomDetails = (symptom: Symptom): SymptomDetail => {
+    return {
+      name: symptom.title,
+      iconUrl: symptom.icon,
+      description: symptom.description,
+      categories: [symptom.category],
+      causes: [
+        "Troubles neurologiques",
+        "Pathologies musculaires", 
+        "Affections oculaires",
+        "Effets secondaires médicamenteux"
+      ],
+      exams: [
+        "Examen ophtalmologique complet",
+        "Test de motilité oculaire",
+        "Imagerie cérébrale", 
+        "Bilan sanguin"
+      ],
+      urgency: "Consultation rapide recommandée"
+    };
+  };
 
   const filteredSymptoms = symptoms.filter(symptom =>
-    symptom.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    symptom.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
     symptom.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    symptom.categories.some(cat => cat.toLowerCase().includes(searchQuery.toLowerCase()))
+    symptom.category.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const handleSymptomClick = (symptom: Symptom) => {
+    setSelectedSymptom(getSymptomDetails(symptom));
+  };
 
   return (
     <Layout>
@@ -80,49 +132,76 @@ export default function Symptoms() {
           />
         </div>
 
+        {error && (
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
+            {error}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Liste des symptômes */}
           <div className="lg:col-span-2">
             <h2 className="text-2xl font-bold text-[#1f3c40] mb-6">Symptômes Fréquents</h2>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {filteredSymptoms.map((symptom) => (
-                <div
-                  key={symptom.id}
-                  className={`bg-white p-6 rounded-2xl shadow-sm border border-[#b6d9de] hover:shadow-md transition cursor-pointer ${
-                    selectedSymptom === symptom.name ? 'ring-2 ring-[#1f3c40]' : ''
-                  }`}
-                  onClick={() => setSelectedSymptom(symptom.name)}
-                >
-                  <div className="flex items-start mb-4">
-                    <div className="bg-[#b6d9de] p-3 rounded-lg mr-4">
-                      <symptom.icon className="text-[#1f3c40] w-6 h-6" />
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-semibold text-[#1f3c40]">{symptom.name}</h3>
-                      <p className="text-sm text-gray-600 mt-1">{symptom.description}</p>
-                    </div>
-                  </div>
-                  
-                  <div className="flex flex-wrap gap-2">
-                    {symptom.categories.map((category, index) => (
-                      <span
-                        key={index}
-                        className="bg-[#f4fafa] text-[#1f3c40] text-xs px-3 py-1 rounded-full"
-                      >
-                        {category}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {filteredSymptoms.length === 0 && (
+            {loading ? (
               <div className="text-center py-12">
-                <BookOpen className="w-12 h-12 text-[#b6d9de] mx-auto mb-4" />
-                <p className="text-[#1f3c40]">Aucun symptôme trouvé pour "{searchQuery}"</p>
+                <Loader className="animate-spin w-12 h-12 text-[#b6d9de] mx-auto mb-4" />
+                <p className="text-[#1f3c40]">Chargement des symptômes...</p>
               </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {filteredSymptoms.map((symptom) => {
+                    const symptomDetail = getSymptomDetails(symptom);
+                    return (
+                      <div
+                        key={symptom.id}
+                        className={`bg-white p-6 rounded-2xl shadow-sm border border-[#b6d9de] hover:shadow-md transition cursor-pointer ${
+                          selectedSymptom?.name === symptom.title ? 'ring-2 ring-[#1f3c40]' : ''
+                        }`}
+                        onClick={() => handleSymptomClick(symptom)}
+                      >
+                        <div className="flex items-start mb-4">
+                          <div className="bg-[#b6d9de] p-3 rounded-lg mr-4 flex items-center justify-center w-12 h-12">
+                            {symptom.icon && !imageErrors.has(symptom.id) ? (
+                              <img
+                                src={symptom.icon}
+                                alt={symptom.title}
+                                className="w-6 h-6 object-contain"
+                                onError={() => handleImageError(symptom.id)}
+                              />
+                            ) : (
+                              <ImageIcon className="text-[#1f3c40] w-6 h-6" />
+                            )}
+                          </div>
+                          <div>
+                            <h3 className="text-lg font-semibold text-[#1f3c40]">{symptom.title}</h3>
+                            <p className="text-sm text-gray-600 mt-1">{symptom.description}</p>
+                          </div>
+                        </div>
+                        
+                        <div className="flex flex-wrap gap-2">
+                          {symptomDetail.categories.map((category, index) => (
+                            <span
+                              key={index}
+                              className="bg-[#f4fafa] text-[#1f3c40] text-xs px-3 py-1 rounded-full"
+                            >
+                              {category}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {filteredSymptoms.length === 0 && !loading && (
+                  <div className="text-center py-12">
+                    <BookOpen className="w-12 h-12 text-[#b6d9de] mx-auto mb-4" />
+                    <p className="text-[#1f3c40]">Aucun symptôme trouvé pour "{searchQuery}"</p>
+                  </div>
+                )}
+              </>
             )}
           </div>
 
@@ -132,40 +211,51 @@ export default function Symptoms() {
             
             {selectedSymptom ? (
               <div className="bg-[#f4fafa] p-6 rounded-2xl shadow-sm">
-                <h3 className="text-xl font-semibold text-[#1f3c40] mb-4">{selectedSymptom}</h3>
+                <div className="flex items-center mb-4">
+                  <div className="bg-[#b6d9de] p-2 rounded-lg mr-3 flex items-center justify-center w-10 h-10">
+                    {selectedSymptom.iconUrl ? (
+                      <img
+                        src={selectedSymptom.iconUrl}
+                        alt={selectedSymptom.name}
+                        className="w-5 h-5 object-contain"
+                      />
+                    ) : (
+                      <ImageIcon className="text-[#1f3c40] w-5 h-5" />
+                    )}
+                  </div>
+                  <h3 className="text-xl font-semibold text-[#1f3c40]">{selectedSymptom.name}</h3>
+                </div>
                 
                 <div className="space-y-4">
                   <div>
                     <h4 className="font-semibold text-[#1f3c40] mb-2">Description</h4>
                     <p className="text-sm text-[#1f3c40]">
-                      {symptoms.find(s => s.name === selectedSymptom)?.description}
+                      {selectedSymptom.description}
                     </p>
                   </div>
 
                   <div>
                     <h4 className="font-semibold text-[#1f3c40] mb-2">Causes Possibles</h4>
                     <ul className="text-sm text-[#1f3c40] space-y-1">
-                      <li>• Troubles neurologiques</li>
-                      <li>• Pathologies musculaires</li>
-                      <li>• Affections oculaires</li>
-                      <li>• Effets secondaires médicamenteux</li>
+                      {selectedSymptom.causes?.map((cause, index) => (
+                        <li key={index}>• {cause}</li>
+                      ))}
                     </ul>
                   </div>
 
                   <div>
                     <h4 className="font-semibold text-[#1f3c40] mb-2">Examens Recommandés</h4>
                     <ul className="text-sm text-[#1f3c40] space-y-1">
-                      <li>• Examen ophtalmologique complet</li>
-                      <li>• Test de motilité oculaire</li>
-                      <li>• Imagerie cérébrale</li>
-                      <li>• Bilan sanguin</li>
+                      {selectedSymptom.exams?.map((exam, index) => (
+                        <li key={index}>• {exam}</li>
+                      ))}
                     </ul>
                   </div>
 
                   <div>
                     <h4 className="font-semibold text-[#1f3c40] mb-2">Urgence</h4>
                     <span className="inline-block bg-red-100 text-red-800 text-xs px-3 py-1 rounded-full">
-                      Consultation rapide recommandée
+                      {selectedSymptom.urgency}
                     </span>
                   </div>
                 </div>

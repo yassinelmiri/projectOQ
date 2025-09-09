@@ -6,7 +6,8 @@ import {
   Plus, 
   Search,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Loader
 } from "lucide-react";
 import Layout from "../../components/AdminLayout";
 
@@ -14,8 +15,16 @@ interface AssuranceMaladie {
   id: number;
   title: string;
   description: string;
-  createdAt: string;
+  created_at: string;
   coverage: string;
+}
+
+interface ApiResponse {
+  data: AssuranceMaladie[];
+  current_page: number;
+  per_page: number;
+  total: number;
+  last_page: number;
 }
 
 export default function AdminAssuranceMaladie() {
@@ -24,6 +33,8 @@ export default function AdminAssuranceMaladie() {
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [assurancesPerPage] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
   const [showModal, setShowModal] = useState(false);
   const [editingAssurance, setEditingAssurance] = useState<AssuranceMaladie | null>(null);
   const [formData, setFormData] = useState({
@@ -31,29 +42,37 @@ export default function AdminAssuranceMaladie() {
     description: "",
     coverage: "basic"
   });
+  const [error, setError] = useState<string | null>(null);
 
-  // Données simulées
+  const API_BASE_URL = "http://localhost:8000/api/assurance-maladies";
+
+  // Charger les données depuis l'API Laravel
   useEffect(() => {
-    const mockAssurances: AssuranceMaladie[] = [
-      { id: 1, title: "CNSS", description: "Caisse Nationale de Sécurité Sociale", createdAt: "2023-01-15", coverage: "comprehensive" },
-      { id: 2, title: "RAMED", description: "Régime d'Assistance Médicale", createdAt: "2023-02-20", coverage: "basic" },
-      { id: 3, title: "Assurance Privée A", description: "Couverture complète des soins ophtalmologiques", createdAt: "2023-03-10", coverage: "comprehensive" },
-      { id: 4, title: "Assurance Privée B", description: "Couverture partielle des soins spécialisés", createdAt: "2023-04-05", coverage: "medium" },
-      { id: 5, title: "CMIM", description: "Couverture Médicale des Indépendants au Maroc", createdAt: "2023-05-12", coverage: "medium" },
-    ];
-    setAssurances(mockAssurances);
-    setLoading(false);
-  }, []);
+    fetchAssurances();
+  }, [currentPage, searchTerm]);
 
-  const filteredAssurances = assurances.filter(assurance => 
-    assurance.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    assurance.description.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const indexOfLastAssurance = currentPage * assurancesPerPage;
-  const indexOfFirstAssurance = indexOfLastAssurance - assurancesPerPage;
-  const currentAssurances = filteredAssurances.slice(indexOfFirstAssurance, indexOfLastAssurance);
-  const totalPages = Math.ceil(filteredAssurances.length / assurancesPerPage);
+  const fetchAssurances = async () => {
+    try {
+      setLoading(true);
+      const url = `${API_BASE_URL}?page=${currentPage}&per_page=${assurancesPerPage}&search=${encodeURIComponent(searchTerm)}`;
+      const response = await fetch(url);
+      
+      if (!response.ok) {
+        throw new Error(`Erreur HTTP: ${response.status}`);
+      }
+      
+      const data: ApiResponse = await response.json();
+      setAssurances(data.data);
+      setTotalPages(data.last_page);
+      setTotalItems(data.total);
+      setError(null);
+    } catch (err) {
+      console.error("Erreur lors du chargement des assurances:", err);
+      setError("Impossible de charger les données. Vérifiez que le serveur Laravel est démarré.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleEdit = (assurance: AssuranceMaladie) => {
     setEditingAssurance(assurance);
@@ -65,31 +84,58 @@ export default function AdminAssuranceMaladie() {
     setShowModal(true);
   };
 
-  const handleDelete = (id: number) => {
+  const handleDelete = async (id: number) => {
     if (window.confirm("Êtes-vous sûr de vouloir supprimer cette assurance ?")) {
-      setAssurances(assurances.filter(assurance => assurance.id !== id));
+      try {
+        const response = await fetch(`${API_BASE_URL}/${id}`, {
+          method: 'DELETE'
+        });
+
+        if (!response.ok) {
+          throw new Error(`Erreur HTTP: ${response.status}`);
+        }
+
+        // Recharger les données après suppression
+        await fetchAssurances();
+      } catch (err) {
+        console.error("Erreur lors de la suppression:", err);
+        setError("Erreur lors de la suppression de l'assurance");
+      }
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingAssurance) {
-      // Mise à jour de l'assurance existante
-      setAssurances(assurances.map(assurance => 
-        assurance.id === editingAssurance.id ? { ...assurance, ...formData } : assurance
-      ));
-    } else {
-      // Ajout d'une nouvelle assurance
-      const newAssurance: AssuranceMaladie = {
-        id: Math.max(...assurances.map(a => a.id)) + 1,
-        ...formData,
-        createdAt: new Date().toISOString().split('T')[0]
-      };
-      setAssurances([...assurances, newAssurance]);
+    
+    try {
+      const url = editingAssurance 
+        ? `${API_BASE_URL}/${editingAssurance.id}`
+        : API_BASE_URL;
+      
+      const method = editingAssurance ? 'PUT' : 'POST';
+      
+      const response = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData)
+      });
+
+      if (!response.ok) {
+        throw new Error(`Erreur HTTP: ${response.status}`);
+      }
+
+      // Recharger les données après modification/ajout
+      await fetchAssurances();
+      
+      setShowModal(false);
+      setFormData({ title: "", description: "", coverage: "basic" });
+      setEditingAssurance(null);
+    } catch (err) {
+      console.error("Erreur lors de l'envoi des données:", err);
+      setError("Erreur lors de la sauvegarde de l'assurance");
     }
-    setShowModal(false);
-    setFormData({ title: "", description: "", coverage: "basic" });
-    setEditingAssurance(null);
   };
 
   const getCoverageLabel = (coverage: string) => {
@@ -110,6 +156,11 @@ export default function AdminAssuranceMaladie() {
     }
   };
 
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchTerm(e.target.value);
+    setCurrentPage(1); // Reset à la première page lors d'une nouvelle recherche
+  };
+
   return (
     <Layout>
       <div className="container mx-auto p-6">
@@ -125,6 +176,12 @@ export default function AdminAssuranceMaladie() {
           </button>
         </div>
 
+        {error && (
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            {error}
+          </div>
+        )}
+
         <div className="bg-white rounded-lg shadow overflow-hidden">
           <div className="p-4 border-b border-gray-200">
             <div className="relative">
@@ -134,13 +191,15 @@ export default function AdminAssuranceMaladie() {
                 placeholder="Rechercher une assurance..."
                 className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-[#1f3c40] focus:border-transparent"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={handleSearchChange}
               />
             </div>
           </div>
 
           {loading ? (
-            <div className="p-8 text-center">Chargement...</div>
+            <div className="p-8 text-center flex justify-center items-center">
+              <Loader className="animate-spin mr-2" size={20} /> Chargement...
+            </div>
           ) : (
             <>
               <div className="overflow-x-auto">
@@ -155,81 +214,95 @@ export default function AdminAssuranceMaladie() {
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {currentAssurances.map((assurance) => (
-                      <tr key={assurance.id}>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="text-sm font-medium text-gray-900">{assurance.title}</div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="text-sm text-gray-900">{assurance.description}</div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getCoverageColor(assurance.coverage)}`}>
-                            {getCoverageLabel(assurance.coverage)}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          {new Date(assurance.createdAt).toLocaleDateString()}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                          <div className="flex space-x-2">
-                            <button
-                              onClick={() => handleEdit(assurance)}
-                              className="text-blue-600 hover:text-blue-900"
-                            >
-                              <Edit size={16} />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(assurance.id)}
-                              className="text-red-600 hover:text-red-900"
-                            >
-                              <Trash2 size={16} />
-                            </button>
+                    {assurances.length > 0 ? (
+                      assurances.map((assurance) => (
+                        <tr key={assurance.id}>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm font-medium text-gray-900">{assurance.title}</div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="text-sm text-gray-900">{assurance.description}</div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getCoverageColor(assurance.coverage)}`}>
+                              {getCoverageLabel(assurance.coverage)}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {new Date(assurance.created_at).toLocaleDateString()}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                            <div className="flex space-x-2">
+                              <button
+                                onClick={() => handleEdit(assurance)}
+                                className="text-blue-600 hover:text-blue-900"
+                              >
+                                <Edit size={16} />
+                              </button>
+                              <button
+                                onClick={() => handleDelete(assurance.id)}
+                                className="text-red-600 hover:text-red-900"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={5} className="px-6 py-24 text-center">
+                          <div className="flex flex-col items-center justify-center text-gray-500">
+                            <Shield size={48} className="mb-4 opacity-50" />
+                            <p className="text-lg font-medium">Aucune Assurances Maladie trouvée</p>
+                            <p className="mt-1">Essayez de modifier votre recherche</p>
                           </div>
                         </td>
                       </tr>
-                    ))}
+                    )}
                   </tbody>
                 </table>
               </div>
 
-              {/* Pagination */}
-              <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
-                <div className="text-sm text-gray-700">
-                  Affichage de <span className="font-medium">{indexOfFirstAssurance + 1}</span> à <span className="font-medium">
-                    {Math.min(indexOfLastAssurance, filteredAssurances.length)}
-                  </span> sur <span className="font-medium">{filteredAssurances.length}</span> résultats
-                </div>
-                <div className="flex space-x-2">
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                    disabled={currentPage === 1}
-                    className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                  >
-                    <ChevronLeft size={16} />
-                  </button>
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+              {/* Pagination - seulement s'il y a des résultats */}
+              {assurances.length > 0 && (
+                <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
+                  <div className="text-sm text-gray-700">
+                    Affichage de <span className="font-medium">{(currentPage - 1) * assurancesPerPage + 1}</span> à <span className="font-medium">
+                      {Math.min(currentPage * assurancesPerPage, totalItems)}
+                    </span> sur <span className="font-medium">{totalItems}</span> résultats
+                  </div>
+                  <div className="flex space-x-2">
                     <button
-                      key={page}
-                      onClick={() => setCurrentPage(page)}
-                      className={`px-3 py-1 rounded-md text-sm ${
-                        currentPage === page
-                          ? 'bg-[#1f3c40] text-white'
-                          : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-                      }`}
+                      onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                      disabled={currentPage === 1}
+                      className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                     >
-                      {page}
+                      <ChevronLeft size={16} />
                     </button>
-                  ))}
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                    disabled={currentPage === totalPages}
-                    className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                  >
-                    <ChevronRight size={16} />
-                  </button>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                      <button
+                        key={page}
+                        onClick={() => setCurrentPage(page)}
+                        className={`px-3 py-1 rounded-md text-sm ${
+                          currentPage === page
+                            ? 'bg-[#1f3c40] text-white'
+                            : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                      disabled={currentPage === totalPages}
+                      className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
             </>
           )}
         </div>

@@ -1,4 +1,3 @@
-// src/pages/Admin/Semiologie.tsx
 import { useState, useEffect } from "react";
 import { 
   ClipboardList, 
@@ -11,7 +10,8 @@ import {
   Eye,
   Filter,
   Download,
-  Archive
+  Archive,
+  Loader
 } from "lucide-react";
 import AdminLayout from "../../components/AdminLayout";
 
@@ -22,8 +22,8 @@ interface Checklist {
   status: "brouillon" | "publié" | "archivé";
   items: ChecklistItem[];
   tags: string[];
-  createdAt: string;
-  updatedAt: string;
+  created_at: string;
+  updated_at: string;
 }
 
 interface ChecklistItem {
@@ -36,8 +36,16 @@ interface ChecklistItem {
     pathological: string;
     pitfalls: string;
   };
-  hasNote: boolean;
-  isVisible: boolean;
+  has_note: boolean;
+  is_visible: boolean;
+}
+
+interface ApiResponse {
+  data: Checklist[];
+  current_page: number;
+  per_page: number;
+  total: number;
+  last_page: number;
 }
 
 export default function AdminSemiologie() {
@@ -47,6 +55,8 @@ export default function AdminSemiologie() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
   const [showModal, setShowModal] = useState(false);
   const [editingChecklist, setEditingChecklist] = useState<Checklist | null>(null);
   const [formData, setFormData] = useState({
@@ -56,60 +66,37 @@ export default function AdminSemiologie() {
     tags: [] as string[],
     newTag: ""
   });
+  const [error, setError] = useState<string | null>(null);
 
-  // Données simulées
+  const API_BASE_URL = "http://localhost:8000/api/checklists";
+
+  // Charger les données depuis l'API Laravel
   useEffect(() => {
-    const mockChecklists: Checklist[] = [
-      { 
-        id: 1, 
-        title: "Œil rouge", 
-        description: "Interrogatoire en urgence pour œil rouge", 
-        status: "publié", 
-        tags: ["urgence", "douleur", "rougeur"],
-        createdAt: "2023-10-15",
-        updatedAt: "2023-10-20",
-        items: [
-          {
-            id: 1,
-            text: "Douleur oculaire",
-            explanation: {
-              interest: "Évaluer l'intensité et le type de douleur",
-              technique: "Demander sur une échelle de 1 à 10",
-              normal: "Absence de douleur",
-              pathological: "Douleur intense pouvant indiquer glaucome ou kératite",
-              pitfalls: "Ne pas confondre avec sensation de corps étranger"
-            },
-            hasNote: true,
-            isVisible: true
-          }
-        ]
-      },
-      { 
-        id: 2, 
-        title: "Diplopie", 
-        description: "Check-list pour l'évaluation de la diplopie", 
-        status: "brouillon", 
-        tags: ["vision", "motricité"],
-        createdAt: "2023-10-18",
-        updatedAt: "2023-10-22",
-        items: []
-      },
-    ];
-    setChecklists(mockChecklists);
-    setLoading(false);
-  }, []);
+    fetchChecklists();
+  }, [currentPage, searchTerm, statusFilter]);
 
-  const filteredChecklists = checklists.filter(checklist => 
-    (checklist.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-     checklist.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-     checklist.tags.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()))) &&
-    (statusFilter === "all" || checklist.status === statusFilter)
-  );
-
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentItems = filteredChecklists.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(filteredChecklists.length / itemsPerPage);
+  const fetchChecklists = async () => {
+    try {
+      setLoading(true);
+      const url = `${API_BASE_URL}?page=${currentPage}&per_page=${itemsPerPage}&search=${encodeURIComponent(searchTerm)}&status=${statusFilter}`;
+      const response = await fetch(url);
+      
+      if (!response.ok) {
+        throw new Error(`Erreur HTTP: ${response.status}`);
+      }
+      
+      const data: ApiResponse = await response.json();
+      setChecklists(data.data);
+      setTotalPages(data.last_page);
+      setTotalItems(data.total);
+      setError(null);
+    } catch (err) {
+      console.error("Erreur lors du chargement des checklists:", err);
+      setError("Impossible de charger les données. Vérifiez que le serveur Laravel est démarré.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleEdit = (checklist: Checklist) => {
     setEditingChecklist(checklist);
@@ -123,16 +110,42 @@ export default function AdminSemiologie() {
     setShowModal(true);
   };
 
-  const handleDelete = (id: number) => {
+  const handleDelete = async (id: number) => {
     if (window.confirm("Êtes-vous sûr de vouloir supprimer cette check-list ?")) {
-      setChecklists(checklists.filter(checklist => checklist.id !== id));
+      try {
+        const response = await fetch(`${API_BASE_URL}/${id}`, {
+          method: 'DELETE'
+        });
+
+        if (!response.ok) {
+          throw new Error(`Erreur HTTP: ${response.status}`);
+        }
+
+        // Recharger les données après suppression
+        await fetchChecklists();
+      } catch (err) {
+        console.error("Erreur lors de la suppression:", err);
+        setError("Erreur lors de la suppression de la check-list");
+      }
     }
   };
 
-  const handleArchive = (id: number) => {
-    setChecklists(checklists.map(checklist => 
-      checklist.id === id ? { ...checklist, status: "archivé" } : checklist
-    ));
+  const handleArchive = async (id: number) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/${id}/archive`, {
+        method: 'POST'
+      });
+
+      if (!response.ok) {
+        throw new Error(`Erreur HTTP: ${response.status}`);
+      }
+
+      // Recharger les données après archivage
+      await fetchChecklists();
+    } catch (err) {
+      console.error("Erreur lors de l'archivage:", err);
+      setError("Erreur lors de l'archivage de la check-list");
+    }
   };
 
   const addTag = () => {
@@ -152,37 +165,43 @@ export default function AdminSemiologie() {
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingChecklist) {
-      // Mise à jour de la check-list existante
-      setChecklists(checklists.map(checklist => 
-        checklist.id === editingChecklist.id ? { 
-          ...checklist, 
+    
+    try {
+      const url = editingChecklist 
+        ? `${API_BASE_URL}/${editingChecklist.id}`
+        : API_BASE_URL;
+      
+      const method = editingChecklist ? 'PUT' : 'POST';
+      
+      const response = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
           title: formData.title,
           description: formData.description,
           status: formData.status,
-          tags: formData.tags,
-          updatedAt: new Date().toISOString().split('T')[0]
-        } : checklist
-      ));
-    } else {
-      // Ajout d'une nouvelle check-list
-      const newChecklist: Checklist = {
-        id: Math.max(...checklists.map(c => c.id)) + 1,
-        title: formData.title,
-        description: formData.description,
-        status: formData.status,
-        tags: formData.tags,
-        createdAt: new Date().toISOString().split('T')[0],
-        updatedAt: new Date().toISOString().split('T')[0],
-        items: []
-      };
-      setChecklists([...checklists, newChecklist]);
+          tags: formData.tags
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Erreur HTTP: ${response.status}`);
+      }
+
+      // Recharger les données après modification/ajout
+      await fetchChecklists();
+      
+      setShowModal(false);
+      setFormData({ title: "", description: "", status: "brouillon", tags: [], newTag: "" });
+      setEditingChecklist(null);
+    } catch (err) {
+      console.error("Erreur lors de l'envoi des données:", err);
+      setError("Erreur lors de la sauvegarde de la check-list");
     }
-    setShowModal(false);
-    setFormData({ title: "", description: "", status: "brouillon", tags: [], newTag: "" });
-    setEditingChecklist(null);
   };
 
   const getStatusColor = (status: string) => {
@@ -192,6 +211,16 @@ export default function AdminSemiologie() {
       case "archivé": return "bg-gray-100 text-gray-800";
       default: return "bg-gray-100 text-gray-800";
     }
+  };
+
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchTerm(e.target.value);
+    setCurrentPage(1); // Reset à la première page lors d'une nouvelle recherche
+  };
+
+  const handleStatusFilterChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setStatusFilter(e.target.value);
+    setCurrentPage(1); // Reset à la première page lors d'un changement de filtre
   };
 
   return (
@@ -209,6 +238,12 @@ export default function AdminSemiologie() {
           </button>
         </div>
 
+        {error && (
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            {error}
+          </div>
+        )}
+
         {/* Filtres et recherche */}
         <div className="bg-white rounded-lg shadow p-6 mb-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -219,7 +254,7 @@ export default function AdminSemiologie() {
                 placeholder="Rechercher une check-list..."
                 className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-[#1f3c40] focus:border-transparent"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={handleSearchChange}
               />
             </div>
             <div className="flex items-center space-x-2">
@@ -227,7 +262,7 @@ export default function AdminSemiologie() {
               <select
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1f3c40] focus:border-transparent"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
+                onChange={handleStatusFilterChange}
               >
                 <option value="all">Tous les statuts</option>
                 <option value="brouillon">Brouillons</option>
@@ -240,7 +275,9 @@ export default function AdminSemiologie() {
 
         <div className="bg-white rounded-lg shadow overflow-hidden">
           {loading ? (
-            <div className="p-8 text-center">Chargement...</div>
+            <div className="p-8 text-center flex justify-center items-center">
+              <Loader className="animate-spin mr-2" size={20} /> Chargement...
+            </div>
           ) : (
             <>
               <div className="overflow-x-auto">
@@ -256,111 +293,125 @@ export default function AdminSemiologie() {
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {currentItems.map((checklist) => (
-                      <tr key={checklist.id} className="hover:bg-gray-50">
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="text-sm font-medium text-gray-900">{checklist.title}</div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="text-sm text-gray-900 line-clamp-2">{checklist.description}</div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex flex-wrap gap-1">
-                            {checklist.tags.map((tag, index) => (
-                              <span key={index} className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(checklist.status)}`}>
-                            {checklist.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          {new Date(checklist.updatedAt).toLocaleDateString()}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                          <div className="flex space-x-2">
-                            <button
-                              onClick={() => handleEdit(checklist)}
-                              className="text-blue-600 hover:text-blue-900"
-                              title="Modifier"
-                            >
-                              <Edit size={16} />
-                            </button>
-                            <button
-                              onClick={() => handleArchive(checklist.id)}
-                              className="text-gray-600 hover:text-gray-900"
-                              title="Archiver"
-                            >
-                              <Archive size={16} />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(checklist.id)}
-                              className="text-red-600 hover:text-red-900"
-                              title="Supprimer"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                            <button 
-                              className="text-green-600 hover:text-green-900"
-                              title="Voir"
-                            >
-                              <Eye size={16} />
-                            </button>
-                            <button 
-                              className="text-purple-600 hover:text-purple-900"
-                              title="Exporter"
-                            >
-                              <Download size={16} />
-                            </button>
+                    {checklists.length > 0 ? (
+                      checklists.map((checklist) => (
+                        <tr key={checklist.id} className="hover:bg-gray-50">
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm font-medium text-gray-900">{checklist.title}</div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="text-sm text-gray-900 line-clamp-2">{checklist.description}</div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex flex-wrap gap-1">
+                              {checklist.tags.map((tag, index) => (
+                                <span key={index} className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(checklist.status)}`}>
+                              {checklist.status}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {new Date(checklist.updated_at).toLocaleDateString()}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                            <div className="flex space-x-2">
+                              <button
+                                onClick={() => handleEdit(checklist)}
+                                className="text-blue-600 hover:text-blue-900"
+                                title="Modifier"
+                              >
+                                <Edit size={16} />
+                              </button>
+                              <button
+                                onClick={() => handleArchive(checklist.id)}
+                                className="text-gray-600 hover:text-gray-900"
+                                title="Archiver"
+                              >
+                                <Archive size={16} />
+                              </button>
+                              <button
+                                onClick={() => handleDelete(checklist.id)}
+                                className="text-red-600 hover:text-red-900"
+                                title="Supprimer"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                              <button 
+                                className="text-green-600 hover:text-green-900"
+                                title="Voir"
+                              >
+                                <Eye size={16} />
+                              </button>
+                              <button 
+                                className="text-purple-600 hover:text-purple-900"
+                                title="Exporter"
+                              >
+                                <Download size={16} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={6} className="px-6 py-24 text-center">
+                          <div className="flex flex-col items-center justify-center text-gray-500">
+                            <ClipboardList size={48} className="mb-4 opacity-50" />
+                            <p className="text-lg font-medium">Aucune check-list trouvée</p>
+                            <p className="mt-1">Essayez de modifier votre recherche ou vos filtres</p>
                           </div>
                         </td>
                       </tr>
-                    ))}
+                    )}
                   </tbody>
                 </table>
               </div>
 
-              {/* Pagination */}
-              <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
-                <div className="text-sm text-gray-700">
-                  Affichage de <span className="font-medium">{indexOfFirstItem + 1}</span> à <span className="font-medium">
-                    {Math.min(indexOfLastItem, filteredChecklists.length)}
-                  </span> sur <span className="font-medium">{filteredChecklists.length}</span> résultats
-                </div>
-                <div className="flex space-x-2">
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                    disabled={currentPage === 1}
-                    className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                  >
-                    <ChevronLeft size={16} />
-                  </button>
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+              {/* Pagination - seulement s'il y a des résultats */}
+              {checklists.length > 0 && (
+                <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
+                  <div className="text-sm text-gray-700">
+                    Affichage de <span className="font-medium">{(currentPage - 1) * itemsPerPage + 1}</span> à <span className="font-medium">
+                      {Math.min(currentPage * itemsPerPage, totalItems)}
+                    </span> sur <span className="font-medium">{totalItems}</span> résultats
+                  </div>
+                  <div className="flex space-x-2">
                     <button
-                      key={page}
-                      onClick={() => setCurrentPage(page)}
-                      className={`px-3 py-1 rounded-md text-sm ${
-                        currentPage === page
-                          ? 'bg-[#1f3c40] text-white'
-                          : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-                      }`}
+                      onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                      disabled={currentPage === 1}
+                      className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                     >
-                      {page}
+                      <ChevronLeft size={16} />
                     </button>
-                  ))}
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                    disabled={currentPage === totalPages}
-                    className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                  >
-                    <ChevronRight size={16} />
-                  </button>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                      <button
+                        key={page}
+                        onClick={() => setCurrentPage(page)}
+                        className={`px-3 py-1 rounded-md text-sm ${
+                          currentPage === page
+                            ? 'bg-[#1f3c40] text-white'
+                            : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                      disabled={currentPage === totalPages}
+                      className="px-3 py-1 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
             </>
           )}
         </div>
