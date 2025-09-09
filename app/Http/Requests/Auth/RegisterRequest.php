@@ -27,6 +27,8 @@ class RegisterRequest extends FormRequest
             "name"     => "required|string|max:255",
             "email"    => "required|string|email|max:255|unique:users",
             "password" => "required|string|min:6|confirmed",
+            'role' => 'required|in:doctor,administrateur',
+            'status' => 'required|in:actif,inatctif',
         ];
     }
 
