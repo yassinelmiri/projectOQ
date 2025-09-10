@@ -256,7 +256,7 @@ export default function AdminBibliotheque() {
           {loading ? (
             <div className="p-8 text-center flex flex-col items-center justify-center">
               <Loader className="animate-spin mb-2" size={24} />
-              <span>Chargement des ressources...</span>
+              <span>Chargement...</span>
             </div>
           ) : items.length === 0 ? (
             <div className="p-8 text-center text-gray-500">

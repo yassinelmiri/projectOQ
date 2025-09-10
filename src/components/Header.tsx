@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   Users
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 interface HeaderProps {
   onSearch?: (query: string) => void;
@@ -20,16 +21,18 @@ interface HeaderProps {
 export default function Header({ onSearch }: HeaderProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const navigate = useNavigate();
 
-  const toggleMenu = () => {
-    setIsMenuOpen(!isMenuOpen);
-  };
+  const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
 
   const handleSearch = (query: string) => {
     setSearchQuery(query);
-    if (onSearch) {
-      onSearch(query);
-    }
+    if (onSearch) onSearch(query);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("token"); // supprime le token
+    navigate("/login"); // redirige vers login
   };
 
   return (
@@ -37,14 +40,10 @@ export default function Header({ onSearch }: HeaderProps) {
       <div className="container mx-auto flex justify-between items-center">
         {/* Logo */}
         <div className="flex items-center">
-          <img
-            src="/img/logo-oq.png"
-            alt="Logo OptiQuest"
-            className="h-16 w-auto"
-          />
+          <img src="/img/logo-oq.png" alt="Logo OptiQuest" className="h-16 w-auto" />
         </div>
 
-        {/* Menu desktop - maintenant complet avec tous les éléments */}
+        {/* Menu desktop */}
         <nav className="hidden md:flex items-center space-x-4">
           <a href="/" className="text-[#1f3c40] font-medium hover:text-[#2a5257] transition">Accueil</a>
           <a href="/symptoms" className="text-[#1f3c40] font-medium hover:text-[#2a5257] transition">Symptômes</a>
@@ -52,28 +51,28 @@ export default function Header({ onSearch }: HeaderProps) {
           <a href="/references" className="text-[#1f3c40] font-medium hover:text-[#2a5257] transition">Références</a>
           <a href="/about" className="text-[#1f3c40] font-medium hover:text-[#2a5257] transition">À Propos</a>
           <a href="/legal" className="text-[#1f3c40] font-medium hover:text-[#2a5257] transition">Mentions Légales</a>
-          
-          {/* Séparateur visuel */}
+
           <div className="h-6 w-px bg-[#1f3c40] opacity-50"></div>
-          
+
           <a href="/profile" className="text-[#1f3c40] font-medium hover:text-[#2a5257] transition flex items-center">
             <User size={18} className="mr-1" /> Profil
           </a>
-          <a href="/login" className="text-[#1f3c40] font-medium hover:text-[#2a5257] transition flex items-center">
+          {/* Bouton Déconnexion */}
+          <button
+            onClick={handleLogout}
+            className="text-[#1f3c40] font-medium hover:text-[#2a5257] transition flex items-center"
+          >
             <LogOut size={18} className="mr-1" /> Déconnexion
-          </a>
+          </button>
         </nav>
 
         {/* Bouton menu burger */}
-        <button 
-          className="md:hidden text-[#1f3c40]"
-          onClick={toggleMenu}
-        >
+        <button className="md:hidden text-[#1f3c40]" onClick={toggleMenu}>
           {isMenuOpen ? <X size={28} /> : <Menu size={28} />}
         </button>
       </div>
 
-      {/* Barre de recherche principale (visible sur desktop et mobile en dehors du menu) */}
+      {/* Barre de recherche desktop */}
       <div className="container mx-auto mt-4 md:block hidden">
         <div className="relative w-full md:w-2/3 lg:w-1/2 mx-auto">
           <input
@@ -91,7 +90,6 @@ export default function Header({ onSearch }: HeaderProps) {
       {isMenuOpen && (
         <div className="md:hidden mt-4 bg-[#AFD6DB] rounded-lg shadow-lg">
           <div className="container mx-auto py-4 flex flex-col space-y-3">
-            {/* Barre de recherche dans le menu mobile */}
             <div className="relative mb-2">
               <input
                 type="text"
@@ -102,7 +100,7 @@ export default function Header({ onSearch }: HeaderProps) {
               />
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[#1f3c40] w-5 h-5" />
             </div>
-            
+
             <a href="/" className="flex items-center text-[#1f3c40] font-medium p-2 hover:bg-[#b6d9de] rounded">
               <HomeIcon size={20} className="mr-2" /> Accueil
             </a>
@@ -121,16 +119,19 @@ export default function Header({ onSearch }: HeaderProps) {
             <a href="/legal" className="flex items-center text-[#1f3c40] font-medium p-2 hover:bg-[#b6d9de] rounded">
               <Shield size={20} className="mr-2" /> Mentions Légales
             </a>
-            
-            {/* Séparateur visuel */}
+
             <div className="h-px bg-[#1f3c40] opacity-30 my-1"></div>
-            
+
             <a href="/profile" className="flex items-center text-[#1f3c40] font-medium p-2 hover:bg-[#b6d9de] rounded">
               <User size={20} className="mr-2" /> Mon Profil
             </a>
-            <a href="/login" className="flex items-center text-[#1f3c40] font-medium p-2 hover:bg-[#b6d9de] rounded">
+            {/* Bouton Déconnexion mobile */}
+            <button
+              onClick={handleLogout}
+              className="flex items-center text-[#1f3c40] font-medium p-2 hover:bg-[#b6d9de] rounded"
+            >
               <LogOut size={20} className="mr-2" /> Déconnexion
-            </a>
+            </button>
           </div>
         </div>
       )}

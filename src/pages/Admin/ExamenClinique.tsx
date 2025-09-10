@@ -10,6 +10,7 @@ import {
   Filter,
   Download,
   Archive,
+  Loader
 } from "lucide-react";
 import AdminLayout from "../../components/AdminLayout";
 
@@ -266,7 +267,10 @@ export default function AdminExamenClinique() {
 
         <div className="bg-white rounded-lg shadow overflow-hidden">
           {loading ? (
-            <div className="p-8 text-center">Chargement...</div>
+          <div className="p-8 text-center flex flex-col items-center justify-center">
+          <Loader className="animate-spin mb-2" size={24} />
+          <span>Chargement...</span>
+        </div>
           ) : (
             <>
               <div className="overflow-x-auto">

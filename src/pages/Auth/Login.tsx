@@ -22,15 +22,29 @@ export default function Login() {
           password: motDePasse,
         }),
       });
+      const data: { token?: string; user?: { role?: string; status?: string } } = await response.json();
 
-      const data: { token?: string; message?: string } = await response.json();
-
-      if (response.ok && data.token) {
-        // Stocker le token si nécessaire
+      if (response.ok && data.token && data.user) {
+        // Vérifier si le compte est actif
+        if (data.user.status !== "active") {
+          setMessage("Votre compte est inactif. Contactez l’administrateur.");
+          return;
+        }
+      
+        // Stocker token + rôle
         localStorage.setItem("token", data.token);
+        localStorage.setItem("role", data.user.role || "");
+      
         setMessage("Connexion réussie !");
-        // Redirection vers la page d'accueil
-        navigate("/"); // changer selon la route de ton dashboard
+      
+        // Redirection selon rôle
+        if (data.user.role === "admin") {
+          navigate("/admin");
+        } else if (data.user.role === "doctor") {
+          navigate("/");
+        } else {
+          navigate("/"); // fallback
+        }
       } else {
         setMessage("Identifiants invalides");
       }

@@ -27,38 +27,51 @@ import AdminExamenClinique from "./pages/Admin/ExamenClinique";
 import AdminObservation from "./pages/Admin/Observation";
 import AdminReferencesAbreviations from "./pages/Admin/references_Abreviations";
 
+import PrivateRoute from "./components/PrivateRoute";
+
 function App() {
   return (
     <Router>
       <Routes>
-        <Route path="/" element={<Home />} />
+        {/* Pages publiques */}
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/Forgot-password" element={<ForgotPassword />} />
-        <Route path="/apres-semio" element={<ApresSemio />} />
-        <Route path="/semiologie-diplopie" element={<SemiologieDiplopie />} />
-        <Route path="/contact" element={<Contact />} />
-        <Route path="/About" element={<About />} />
-        <Route path="/symptoms" element={<Symptoms />} />
-        <Route path="/references" element={<About />} />
-        <Route path="/legal" element={<MentionsLegales />} />
-        <Route path="/AjouterPatient" element={<AjouterPatient />} />
-        <Route path="/profile" element={<Profile />} />
 
-        {/* Routes d'administration */}
-        <Route path="/admin" element={<AdminDashboard />} />
-        <Route path="/admin/users" element={<AdminUsers />} />
-        <Route path="/admin/assurance-maladie" element={<AdminAssuranceMaladie />} />
-        <Route path="/admin/symptomes" element={<AdminSymptomes />} />
-        <Route path="/admin/patients" element={<AdminPatients />} />
-        <Route path="/admin/statistiques" element={<AdminStatistiques />} />
-        <Route path="/admin/bibliotheque" element={<AdminBibliotheque />} />
+        {/* Toutes les autres pages protégées */}
+        <Route
+          path="/*"
+          element={
+            <PrivateRoute>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
+                <Route path="/Forgot-password" element={<ForgotPassword />} />
+                <Route path="/apres-semio" element={<ApresSemio />} />
+                <Route path="/semiologie-diplopie" element={<SemiologieDiplopie />} />
+                <Route path="/contact" element={<Contact />} />
+                <Route path="/About" element={<About />} />
+                <Route path="/symptoms" element={<Symptoms />} />
+                <Route path="/references" element={<About />} />
+                <Route path="/legal" element={<MentionsLegales />} />
+                <Route path="/AjouterPatient" element={<AjouterPatient />} />
+                <Route path="/profile" element={<Profile />} />
 
-        <Route path="/admin/semiologie" element={<AdminSemiologie />} />
-        <Route path="/admin/observation" element={<AdminObservation />} />
-        <Route path="/admin/examen-clinique" element={<AdminExamenClinique />} />
-         <Route path="/admin/references-abreviations" element={<AdminReferencesAbreviations/>} />
+                {/* Routes d'administration */}
+                <Route path="/admin" element={<AdminDashboard />} />
+                <Route path="/admin/users" element={<AdminUsers />} />
+                <Route path="/admin/assurance-maladie" element={<AdminAssuranceMaladie />} />
+                <Route path="/admin/symptomes" element={<AdminSymptomes />} />
+                <Route path="/admin/patients" element={<AdminPatients />} />
+                <Route path="/admin/statistiques" element={<AdminStatistiques />} />
+                <Route path="/admin/bibliotheque" element={<AdminBibliotheque />} />
+                <Route path="/admin/semiologie" element={<AdminSemiologie />} />
+                <Route path="/admin/observation" element={<AdminObservation />} />
+                <Route path="/admin/examen-clinique" element={<AdminExamenClinique />} />
+                <Route path="/admin/references-abreviations" element={<AdminReferencesAbreviations />} />
+              </Routes>
+            </PrivateRoute>
+          }
+        />
       </Routes>
     </Router>
   );

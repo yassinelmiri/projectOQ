@@ -17,7 +17,7 @@ interface User {
   name: string;
   email: string;
   role: string;
-  created_at: string;
+  created_At: string;
   status: string;
 }
 
@@ -304,7 +304,7 @@ export default function AdminUsers() {
                             </span>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            {new Date(user.created_at).toLocaleDateString()}
+                            {new Date(user.created_At).toLocaleDateString()}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <span
