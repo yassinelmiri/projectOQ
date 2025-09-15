@@ -39,7 +39,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
         { icon: Users, label: "Utilisateurs", link: "/admin/users" },
         { icon: Stethoscope, label: "Patients", link: "/admin/patients" },
         { icon: Activity, label: "Symptômes", link: "/admin/symptomes" },
-        { icon: Shield, label: "Assurances Maladie", link: "/admin/assurance-maladie" },
+        { icon: Shield, label: "Checklist", link: "/admin/Checklist" },
     ];
 
     const isActiveLink = (link: string) => {

@@ -12,12 +12,15 @@ import About from "./pages/About";
 import Contact from "./pages/Contact";
 import MentionsLegales from "./pages/MentionsLegales";
 import AjouterPatient from "./pages/User/AjouterPatient";
+import AjouterExamenClinique from "./pages/User/AjouterExamenClinique";
+import AjouterChecklist from "./pages/User/AjouterChecklist";
+import AjouterSemologie from "./pages/User/AjouterSemologie";
 import Symptoms from "./pages/Symptoms";
 
 // Pages d'administration
 import AdminDashboard from "./pages/Admin/Dashboard";
 import AdminUsers from "./pages/Admin/user";
-import AdminAssuranceMaladie from "./pages/Admin/assurence_maladie";
+import AdminChecklist from "./pages/Admin/checklist";
 import AdminSymptomes from "./pages/Admin/symptomes";
 import AdminPatients from "./pages/Admin/patient";
 import AdminStatistiques from "./pages/Admin/statistique";
@@ -26,7 +29,6 @@ import AdminSemiologie from "./pages/Admin/Semiologie";
 import AdminExamenClinique from "./pages/Admin/ExamenClinique";
 import AdminObservation from "./pages/Admin/Observation";
 import AdminReferencesAbreviations from "./pages/Admin/references_Abreviations";
-
 import PrivateRoute from "./components/PrivateRoute";
 
 function App() {
@@ -54,12 +56,15 @@ function App() {
                 <Route path="/references" element={<About />} />
                 <Route path="/legal" element={<MentionsLegales />} />
                 <Route path="/AjouterPatient" element={<AjouterPatient />} />
+                <Route path="/AjouterChecklist" element={<AjouterChecklist />} />
+                <Route path="/AjouterSemologie" element={<AjouterSemologie />} />
+                <Route path="/AjouterExamenClinique" element={<AjouterExamenClinique />} />
                 <Route path="/profile" element={<Profile />} />
 
                 {/* Routes d'administration */}
                 <Route path="/admin" element={<AdminDashboard />} />
                 <Route path="/admin/users" element={<AdminUsers />} />
-                <Route path="/admin/assurance-maladie" element={<AdminAssuranceMaladie />} />
+                <Route path="/admin/checklist" element={<AdminChecklist/>} />
                 <Route path="/admin/symptomes" element={<AdminSymptomes />} />
                 <Route path="/admin/patients" element={<AdminPatients />} />
                 <Route path="/admin/statistiques" element={<AdminStatistiques />} />
